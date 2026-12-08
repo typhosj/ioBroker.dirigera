@@ -1,7 +1,7 @@
 import * as utils from '@iobroker/adapter-core';
 
 import { sanitizeHome } from './lib/diagnostics';
-import { discoverHub, loadClient, parseHost, withDeadline, type Timers } from './lib/hub';
+import { discoverHub, errorText, loadClient, parseHost, withDeadline, type Timers } from './lib/hub';
 import {
     INFO_STATES,
     applyChange,
@@ -37,6 +37,10 @@ const TEXTS = {
         de: 'Zuerst eine gültige IP-Adresse oder einen Hostnamen eintragen.',
     },
     paired: { en: 'Paired. Save the settings to connect.', de: 'Gekoppelt. Einstellungen speichern, um zu verbinden.' },
+    pairBusy: {
+        en: 'Pairing is already running. Press the action button on the underside of the hub.',
+        de: 'Die Kopplung läuft bereits. Die Taste an der Unterseite des Hubs drücken.',
+    },
     pairFailed: {
         en: 'Pairing failed: {0}. Press the action button on the underside of the hub within 60 seconds after pressing "Pair with hub".',
         de: 'Kopplung fehlgeschlagen: {0}. Nach „Mit Hub koppeln“ innerhalb von 60 Sekunden die Taste an der Unterseite des Hubs drücken.',
@@ -48,10 +52,6 @@ const TEXTS = {
     },
 } satisfies Record<string, Record<Lang, string>>;
 
-function errText(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-}
-
 class Dirigera extends utils.Adapter {
     private session: HubSession | undefined;
     /** Object ID → current device. */
@@ -62,6 +62,10 @@ class Dirigera extends utils.Adapter {
     private readonly created = new Map<string, Set<string>>();
     /** Scene object ID → raw scene ID. */
     private readonly scenes = new Map<string, string>();
+    /** State IDs subscribed for commands. */
+    private readonly subscribed = new Set<string>();
+    /** Set while a pairing runs; a second one is refused. */
+    private pairing = false;
     private stopping = false;
     /** Aborts a running mDNS discovery on unload. */
     private discovery: AbortController | undefined;
@@ -84,22 +88,24 @@ class Dirigera extends utils.Adapter {
             const systemConfig = await this.getForeignObjectAsync('system.config');
             this.lang = systemConfig?.common?.language === 'de' ? 'de' : 'en';
         } catch (error) {
-            this.log.warn(`Cannot read the system language: ${errText(error)}. Admin messages are in English.`);
+            this.log.warn(`Cannot read the system language: ${errorText(error)}. Admin messages are in English.`);
         }
         const host = parseHost(this.config.host);
         const token = typeof this.config.token === 'string' ? this.config.token.trim() : '';
-        if (!host || !token) {
+        if (!token) {
             this.log.info(
                 'Not paired yet: open the instance settings, find or enter the hub IP and press "Pair with hub".',
             );
             return;
         }
-        this.on('stateChange', this.onStateChange.bind(this));
-        await this.subscribeStatesAsync('devices.*');
-        await this.subscribeStatesAsync('scenes.*');
-        if (this.stopping) {
+        if (!host) {
+            this.log.error(
+                'The hub address in the instance settings is not a valid IP address or host name. Correct it and save; the adapter does nothing until then.',
+            );
             return;
         }
+        // Subscriptions follow the writable states as ensureState creates them.
+        this.on('stateChange', this.onStateChange.bind(this));
         this.session = new HubSession(
             {
                 timers: this.timers,
@@ -130,7 +136,7 @@ class Dirigera extends utils.Adapter {
         };
         this.answer(obj.command, isRecord(obj.message) ? obj.message : {})
             .then(reply)
-            .catch(error => reply({ error: errText(error) }));
+            .catch(error => reply({ error: errorText(error) }));
     }
 
     // The pairing token only goes back to the admin page in the answer; it is never logged.
@@ -156,12 +162,19 @@ class Dirigera extends utils.Adapter {
                 if (!host) {
                     return { error: this.text('badHost') };
                 }
+                if (this.pairing) {
+                    return { error: this.text('pairBusy') };
+                }
+                this.pairing = true;
                 try {
                     const client = await loadClient(host);
                     const token = await withDeadline(client.authenticate(), PAIR_DEADLINE_MS, 'Pairing', this.timers);
                     return { native: { token }, result: this.text('paired') };
                 } catch (error) {
-                    return { error: this.text('pairFailed', errText(error)) };
+                    return { error: this.text('pairFailed', errorText(error)) };
+                } finally {
+                    // Known limit: the library's token loop outlives the deadline (up to 60 s); a new pairing may overlap its end.
+                    this.pairing = false;
                 }
             }
             case 'diagnostics': {
@@ -190,7 +203,7 @@ class Dirigera extends utils.Adapter {
         try {
             await this.setStateChangedAsync('info.connection', value, true);
         } catch (error) {
-            this.log.debug(`Cannot write info.connection: ${errText(error)}`);
+            this.log.debug(`Cannot write info.connection: ${errorText(error)}`);
         }
     }
 
@@ -210,9 +223,12 @@ class Dirigera extends utils.Adapter {
             await this.writeDevice(oid, device, stateValues(device.deviceType, device.attributes));
         }
         await this.markMissing(present);
+        const gone = new Set(this.scenes.keys());
+        this.scenes.clear();
         for (const scene of home.scenes) {
             const oid = objectId(scene.id);
             const name = scene.name || oid;
+            gone.delete(oid);
             this.scenes.set(oid, scene.id);
             await this.setObjectNotExistsAsync(`scenes.${oid}`, {
                 type: 'channel',
@@ -227,6 +243,11 @@ class Dirigera extends utils.Adapter {
                 read: false,
                 write: true,
             });
+        }
+        for (const oid of gone) {
+            this.log.info(
+                `Scene ${oid} is no longer on the hub. Its objects are kept; delete scenes.${oid} by hand if it is gone for good.`,
+            );
         }
     }
 
@@ -285,15 +306,20 @@ class Dirigera extends utils.Adapter {
         this.created.set(oid, keys);
     }
 
-    // Creates a state object, or corrects type, role, write, unit, range and states; never the name.
+    // Creates a state object, or corrects type, role, write, unit, range, step and states; never the name.
+    // Writable states are subscribed here, so only states that take commands are.
     private async ensureState(id: string, common: ioBroker.StateCommon): Promise<void> {
+        if (common.write && !this.subscribed.has(id)) {
+            this.subscribed.add(id);
+            await this.subscribeStatesAsync(id);
+        }
         const existing = await this.getObjectAsync(id);
         if (!existing) {
             await this.setObjectNotExistsAsync(id, { type: 'state', common, native: {} });
             return;
         }
         const old = existing.common as ioBroker.StateCommon;
-        const fields = ['type', 'role', 'write', 'unit', 'min', 'max', 'states'] as const;
+        const fields = ['type', 'role', 'read', 'write', 'unit', 'min', 'max', 'step', 'states'] as const;
         const changed: Partial<ioBroker.StateCommon> = {};
         for (const field of fields) {
             if (JSON.stringify(old[field]) !== JSON.stringify(common[field]) && common[field] !== undefined) {
@@ -354,7 +380,7 @@ class Dirigera extends utils.Adapter {
         if (!state || state.ack || this.stopping) {
             return;
         }
-        this.handleCommand(id, state.val).catch(error => this.log.warn(`${id}: command failed: ${errText(error)}`));
+        this.handleCommand(id, state.val).catch(error => this.log.warn(`${id}: command failed: ${errorText(error)}`));
     }
 
     private async handleCommand(fullId: string, value: ioBroker.StateValue): Promise<void> {

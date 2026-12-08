@@ -81,6 +81,10 @@ tests.integration(path.join(__dirname, '..'), {
                 await waitFor(() => getState(`dirigera.0.devices.${BLINDS}.blindsTargetLevel`), s => s && s.val === 100 && s.ack === true, 10_000);
                 expect(hub.requests.find(r => r.method === 'PATCH' && r.url.includes(BLINDS)).body).to.deep.equal([{ attributes: { blindsTargetLevel: 0 } }]);
 
+                // The stop button of blinds sends blindsState "stopped".
+                await setState(`dirigera.0.devices.${BLINDS}.stop`, { val: true, ack: false });
+                await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes(BLINDS) && JSON.stringify(r.body).includes('"blindsState":"stopped"')), x => x, 10_000);
+
                 // A command equal to the current value is acknowledged without a request.
                 const before = hub.requests.length;
                 await setState(`dirigera.0.devices.${LIGHT}.isOn`, { val: true, ack: false });
@@ -218,9 +222,23 @@ tests.integration(path.join(__dirname, '..'), {
                 );
                 const sendTo = (command, message) => new Promise(resolve => harness.sendTo('dirigera.0', command, message, resolve));
 
-                const paired = await sendTo('pair', { host: '127.0.0.1' });
+                // Two pairings at once: one runs, the other is refused.
+                // The harness resolves every pending sendTo with the first reply, so collect the replies here.
+                const answers = [];
+                const collect = (id, state) => {
+                    if (id.startsWith('messagebox.') && state && state.message) {
+                        answers.push(state.message);
+                    }
+                };
+                harness.on('stateChange', collect);
+                harness.sendTo('dirigera.0', 'pair', { host: '127.0.0.1' }, () => undefined);
+                harness.sendTo('dirigera.0', 'pair', { host: '127.0.0.1' }, () => undefined);
+                await waitFor(async () => answers.length, n => n >= 2, 15_000);
+                harness.removeListener('stateChange', collect);
+                const paired = answers.find(a => a.native);
                 expect(paired.native).to.deep.equal({ token: 'paired-token' });
                 expect(paired.result).to.be.a('string');
+                expect(answers.filter(a => a.error)).to.have.length(1);
 
                 expect((await sendTo('pair', { host: 'http://bad' })).error).to.be.a('string');
 

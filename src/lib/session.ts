@@ -1,4 +1,13 @@
-import { CommandQueue, httpStatus, isAuthError, nextBackoff, withDeadline, type Client, type Timers } from './hub';
+import {
+    CommandQueue,
+    errorText,
+    httpStatus,
+    isAuthError,
+    nextBackoff,
+    withDeadline,
+    type Client,
+    type Timers,
+} from './hub';
 import { parseEvent, parseHome, type HubEvent, type HubHome } from './mapping';
 
 export const DEADLINE_MS = 10_000;
@@ -32,10 +41,6 @@ export interface SessionHost {
     apply(event: AppliedEvent): Promise<boolean>;
     /** Mirrors the connection state into `info.connection`; must not reject. */
     connected(value: boolean): Promise<void>;
-}
-
-function errText(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -236,7 +241,7 @@ export class HubSession {
                         this.scheduleReload();
                     }
                 },
-                error => this.host.log.warn(`Could not apply a hub event: ${errText(error)}`),
+                error => this.host.log.warn(`Could not apply a hub event: ${errorText(error)}`),
             );
         }
     }
@@ -267,10 +272,10 @@ export class HubSession {
     // An HTTP answer other than 401/403 means the hub is reachable and refused this one command.
     private commandFailed(error: unknown, what: string): void {
         if (httpStatus(error) !== undefined && !isAuthError(error)) {
-            this.host.log.warn(`${what} failed: ${errText(error)}. The state stays unconfirmed.`);
+            this.host.log.warn(`${what} failed: ${errorText(error)}. The state stays unconfirmed.`);
             return;
         }
-        this.host.log.warn(`${what} failed: ${errText(error)}. Checking the connection.`);
+        this.host.log.warn(`${what} failed: ${errorText(error)}. Checking the connection.`);
         this.scheduleReload();
     }
 
@@ -348,7 +353,7 @@ export class HubSession {
         }
         const firstOfOutage = this.backoffMs === undefined;
         this.backoffMs = nextBackoff(this.backoffMs);
-        const text = `Hub ${this.hubHost} not reachable: ${errText(error)}. Retrying in ${this.backoffMs / 1000} s.`;
+        const text = `Hub ${this.hubHost} not reachable: ${errorText(error)}. Retrying in ${this.backoffMs / 1000} s.`;
         if (firstOfOutage) {
             this.reported = true;
             this.host.log.error(text);

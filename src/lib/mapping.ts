@@ -54,6 +54,21 @@ function str(value: unknown): string {
     return typeof value === 'string' ? value : '';
 }
 
+/** Longest name taken from the hub; longer ones are cut. */
+const NAME_MAX = 100;
+
+/**
+ * A name from the hub as it may appear in object names, states and log lines: control characters
+ * (line breaks included) replaced by spaces, cut at 100 characters.
+ *
+ * @param value Untrusted hub value.
+ */
+export function cleanName(value: unknown): string {
+    return str(value)
+        .replace(/\p{Cc}/gu, ' ')
+        .slice(0, NAME_MAX);
+}
+
 /**
  * Validates one raw device entry. Returns undefined when it has no usable ID or device type.
  *
@@ -71,9 +86,9 @@ export function parseDevice(raw: unknown): HubDevice | undefined {
     return {
         id: raw.id,
         deviceType: raw.deviceType,
-        customName: str(attributes.customName),
+        customName: cleanName(attributes.customName),
         isReachable: raw.isReachable === true,
-        room: isRecord(raw.room) ? str(raw.room.name) : '',
+        room: isRecord(raw.room) ? cleanName(raw.room.name) : '',
         lastSeen: str(raw.lastSeen),
         attributes,
         canReceive: new Set(canReceive),
@@ -107,7 +122,7 @@ export function parseHome(raw: unknown): HubHome {
     const scenes: HubScene[] = [];
     for (const entry of Array.isArray(raw.scenes) ? raw.scenes : []) {
         if (isRecord(entry) && typeof entry.id === 'string' && entry.id !== '') {
-            scenes.push({ id: entry.id, name: isRecord(entry.info) ? str(entry.info.name) : '' });
+            scenes.push({ id: entry.id, name: isRecord(entry.info) ? cleanName(entry.info.name) : '' });
         } else {
             skipped++;
         }
@@ -135,7 +150,7 @@ export function objectId(raw: string): string {
  * @param device Validated device.
  */
 export function displayName(device: HubDevice): string {
-    return device.customName || str(device.attributes.model) || device.id;
+    return device.customName || cleanName(device.attributes.model) || cleanName(device.id);
 }
 
 export type Scalar = boolean | number | string;
@@ -168,6 +183,8 @@ export interface AttributeSpec {
     min?: number;
     /** Upper bound of the state value. */
     max?: number;
+    /** Step of the state value; commands are rounded to it. */
+    step?: number;
     /** Enumerated values of the state. */
     states?: Record<string, string>;
     /** Hub value to state value; undefined when the hub value is not representable. */
@@ -228,6 +245,7 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         unit: '%',
         min: 1,
         max: 100,
+        step: 1,
     },
     {
         key: 'colorTemperature',
@@ -237,6 +255,7 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         writeRole: 'level.color.temperature',
         readRole: 'value',
         unit: 'K',
+        step: 1,
     },
     {
         key: 'colorHue',
@@ -275,6 +294,7 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         unit: '%',
         min: 0,
         max: 100,
+        step: 1,
         ...invertPercent,
     },
     {
@@ -466,6 +486,9 @@ export function specFor(key: string, deviceType: string): AttributeSpec | undefi
     return ATTRIBUTES.find(spec => spec.key === key && applies(spec, deviceType));
 }
 
+/** Colour temperature range for a light that reports none: what any white or colour bulb can show. */
+export const COLOR_TEMPERATURE_FALLBACK: readonly [number, number] = [1000, 10000];
+
 /**
  * Range in state units; the colour temperature range comes from the device and is sorted.
  *
@@ -476,7 +499,7 @@ export function rangeOf(spec: AttributeSpec, device: HubDevice): [number, number
     if (spec.key === 'colorTemperature') {
         const a = finite(device.attributes.colorTemperatureMin);
         const b = finite(device.attributes.colorTemperatureMax);
-        return a === undefined || b === undefined ? undefined : [Math.min(a, b), Math.max(a, b)];
+        return a === undefined || b === undefined ? [...COLOR_TEMPERATURE_FALLBACK] : [Math.min(a, b), Math.max(a, b)];
     }
     return spec.min === undefined || spec.max === undefined ? undefined : [spec.min, spec.max];
 }
@@ -496,6 +519,13 @@ const PRESS_STATES: Record<string, string> = {
     doublePress: 'doublePress',
     longPress: 'longPress',
 };
+
+/** Key of the stop button of blinds. */
+const STOP = 'stop';
+
+function canStop(device: HubDevice): boolean {
+    return device.deviceType === 'blinds' && device.canReceive.has('blindsState');
+}
 
 /**
  * State definitions for a device: reachability first, then every mapped attribute the hub sends,
@@ -530,10 +560,19 @@ export function stateDefs(device: HubDevice): StateDef[] {
             common.min = range[0];
             common.max = range[1];
         }
+        if (spec.step !== undefined) {
+            common.step = spec.step;
+        }
         if (spec.states !== undefined) {
             common.states = spec.states;
         }
         defs.push({ key: spec.key, common });
+    }
+    if (canStop(device)) {
+        defs.push({
+            key: STOP,
+            common: { name: 'Stop', type: 'boolean', role: 'button.stop.blind', read: false, write: true },
+        });
     }
     if (CONTROLLER_TYPES.includes(device.deviceType)) {
         defs.push({
@@ -623,6 +662,11 @@ export type Command =
  * @param value Value written to the state; untrusted.
  */
 export function toCommand(device: HubDevice, key: string, value: unknown): Command {
+    if (key === STOP && canStop(device)) {
+        return value === true
+            ? { ok: true, attributes: { blindsState: 'stopped' }, unchanged: false }
+            : { ok: false, warning: `${key} needs true, got ${shown(value)}` };
+    }
     const spec = specFor(key, device.deviceType);
     if (!spec || spec.writeRole === undefined || !device.canReceive.has(key)) {
         return { ok: false, warning: `${key} is not writable on this device` };
@@ -646,6 +690,9 @@ export function toCommand(device: HubDevice, key: string, value: unknown): Comma
             warning = `${key} ${next} is outside ${range[0]}–${range[1]}, sending ${clamped}`;
             next = clamped;
         }
+    }
+    if (typeof next === 'number' && spec.step !== undefined) {
+        next = Math.round(next / spec.step) * spec.step;
     }
     const hubValue = spec.toHub ? spec.toHub(next) : next;
     const command: Command = {
@@ -764,9 +811,9 @@ export function applyChange(device: HubDevice, change: DeviceChange): HubDevice 
     return {
         ...device,
         attributes: { ...device.attributes, ...change.attributes },
-        customName: typeof name === 'string' ? name : device.customName,
+        customName: typeof name === 'string' ? cleanName(name) : device.customName,
         isReachable: change.isReachable ?? device.isReachable,
-        room: change.room ?? device.room,
+        room: change.room === undefined ? device.room : cleanName(change.room),
         lastSeen: change.lastSeen ?? device.lastSeen,
     };
 }

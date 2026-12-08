@@ -10,6 +10,17 @@ export interface Timers {
 }
 
 /**
+ * Error message for logs and admin answers. The library puts the hub's raw response body into the
+ * message, so control characters are replaced and the text is cut at 200 characters.
+ *
+ * @param error Caught error.
+ */
+export function errorText(error: unknown): string {
+    const text = error instanceof Error ? error.message : String(error);
+    return text.replace(/\p{Cc}/gu, ' ').slice(0, 200);
+}
+
+/**
  * Rejects when `promise` does not settle within `ms`. The library's HTTP client has no timeout;
  * a call past its deadline is abandoned, not aborted (known limit, see DESIGN.md).
  *

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import {
     applyChange,
+    cleanName,
+    COLOR_TEMPERATURE_FALLBACK,
     CONTROLLER_TYPES,
     displayName,
     infoValues,
@@ -514,5 +516,111 @@ describe('applyChange', () => {
         const before = device(ID.light);
         const after = applyChange(before, { id: ID.light, attributes: {} });
         expect(after).to.deep.include({ customName: 'Kitchen lamp', isReachable: true, room: 'Kitchen' });
+    });
+});
+
+describe('blinds stop button', () => {
+    it('exists only when the blinds accept blindsState', () => {
+        expect(defsByKey(ID.blinds).stop).to.deep.equal({
+            name: 'Stop',
+            type: 'boolean',
+            role: 'button.stop.blind',
+            read: false,
+            write: true,
+        });
+        const blinds = device(ID.blinds);
+        const noStop: HubDevice = { ...blinds, canReceive: new Set(['blindsTargetLevel']) };
+        expect(stateDefs(noStop).map(def => def.key)).to.not.include('stop');
+        expect(defsByKey(ID.light).stop).to.equal(undefined);
+    });
+
+    it('sends blindsState stopped for true and refuses anything else', () => {
+        const blinds = device(ID.blinds);
+        expect(toCommand(blinds, 'stop', true)).to.deep.equal({
+            ok: true,
+            attributes: { blindsState: 'stopped' },
+            unchanged: false,
+        });
+        for (const value of [false, 1, 'true', null]) {
+            expect(toCommand(blinds, 'stop', value).ok, String(value)).to.equal(false);
+        }
+        expect(toCommand({ ...blinds, canReceive: new Set() }, 'stop', true).ok).to.equal(false);
+        expect(toCommand(device(ID.light), 'stop', true).ok).to.equal(false);
+    });
+
+    it('still refuses writing the movement state itself', () => {
+        expect(toCommand(device(ID.blinds), 'blindsState', 'up').ok).to.equal(false);
+    });
+});
+
+describe('integer steps and ranges', () => {
+    it('declares step 1 for brightness, colour temperature and blind position', () => {
+        expect(defsByKey(ID.light).lightLevel.step).to.equal(1);
+        expect(defsByKey(ID.light).colorTemperature.step).to.equal(1);
+        expect(defsByKey(ID.blinds).blindsTargetLevel.step).to.equal(1);
+        expect(defsByKey(ID.light).colorHue.step).to.equal(undefined);
+    });
+
+    it('rounds fractions and still respects the range', () => {
+        const light = device(ID.light);
+        expect(toCommand(light, 'lightLevel', 40.5)).to.deep.include({ attributes: { lightLevel: 41 } });
+        expect(toCommand(light, 'lightLevel', 40.4)).to.deep.include({ attributes: { lightLevel: 40 } });
+        expect(toCommand(light, 'lightLevel', 0.6)).to.deep.include({ attributes: { lightLevel: 1 } });
+        expect(toCommand(light, 'lightLevel', 100.4)).to.deep.include({ attributes: { lightLevel: 100 } });
+        expect(toCommand(light, 'colorTemperature', 2202.4)).to.deep.include({
+            attributes: { colorTemperature: 2202 },
+        });
+        expect(toCommand(device(ID.blinds), 'blindsTargetLevel', 49.6)).to.deep.include({
+            attributes: { blindsTargetLevel: 50 },
+        });
+    });
+
+    it('clamps colour temperature to a fallback range when the light reports none', () => {
+        const light = device(ID.light);
+        const bare: HubDevice = {
+            ...light,
+            attributes: { ...light.attributes, colorTemperatureMin: undefined, colorTemperatureMax: 'x' },
+        };
+        const [min, max] = COLOR_TEMPERATURE_FALLBACK;
+        expect(toCommand(bare, 'colorTemperature', -5)).to.deep.include({ attributes: { colorTemperature: min } });
+        expect(toCommand(bare, 'colorTemperature', 1e9)).to.deep.include({ attributes: { colorTemperature: max } });
+        expect(toCommand(bare, 'colorTemperature', 3000)).to.deep.include({ attributes: { colorTemperature: 3000 } });
+        expect(Object.fromEntries(stateDefs(bare).map(d => [d.key, d.common])).colorTemperature).to.deep.include({
+            min,
+            max,
+        });
+    });
+});
+
+describe('names from the hub', () => {
+    it('replaces control characters and cuts long names', () => {
+        expect(cleanName('Kitchen\nlamp\u0000')).to.equal('Kitchen lamp ');
+        expect(cleanName('x'.repeat(500))).to.have.length(100);
+        expect(cleanName(42)).to.equal('');
+    });
+
+    it('cleans device, room and scene names and names from events', () => {
+        const home = parseHome({
+            devices: [
+                {
+                    id: 'd_1',
+                    deviceType: 'light',
+                    attributes: { customName: 'Lamp\r\nINFO: fake line' },
+                    room: { name: 'Room\n' },
+                },
+            ],
+            scenes: [{ id: 's_1', info: { name: 'Scene\u001b[31m' } }],
+        });
+        expect(home.devices[0].customName).to.equal('Lamp  INFO: fake line');
+        expect(home.devices[0].room).to.equal('Room ');
+        expect(home.scenes[0].name).to.equal('Scene [31m');
+        const changed = applyChange(home.devices[0], {
+            id: 'd_1',
+            attributes: { customName: 'New\nname' },
+            room: 'R\t',
+        });
+        expect(changed.customName).to.equal('New name');
+        expect(changed.room).to.equal('R ');
+        expect(displayName({ ...home.devices[0], customName: '', attributes: { model: 'M\n' } })).to.equal('M ');
     });
 });

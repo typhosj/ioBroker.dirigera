@@ -18,6 +18,10 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only by default; the deploy job asks for what it needs.
+permissions:
+  contents: read
+
 jobs:
   # Performs quick checks before the expensive test runs
   check-and-lint:
