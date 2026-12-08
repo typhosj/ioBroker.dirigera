@@ -165,7 +165,11 @@ export class CommandQueue {
                 await this.send(item.id, item.attributes);
             } catch (error) {
                 if (!this.stopped) {
-                    this.onError(error, item.id);
+                    try {
+                        this.onError(error, item.id);
+                    } catch {
+                        // A throwing error callback must not wedge the queue: later commands still go out.
+                    }
                 }
             }
         }

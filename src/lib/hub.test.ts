@@ -182,6 +182,27 @@ describe('CommandQueue', () => {
         expect(sent).to.deep.equal(['good']);
     });
 
+    it('keeps sending after the error callback throws', async () => {
+        const sent: string[] = [];
+        const queue = new CommandQueue(
+            id => {
+                if (id === 'bad') {
+                    return Promise.reject(new Error('nope'));
+                }
+                sent.push(id);
+                return Promise.resolve();
+            },
+            () => {
+                throw new Error('callback');
+            },
+        );
+        queue.push('bad', 'isOn', { isOn: true });
+        await queue.idle();
+        queue.push('good', 'isOn', { isOn: true });
+        await queue.idle();
+        expect(sent).to.deep.equal(['good']);
+    });
+
     it('drops everything after stop', async () => {
         const sent: string[] = [];
         const queue = new CommandQueue(
