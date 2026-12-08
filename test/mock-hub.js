@@ -12,6 +12,7 @@ async function startMockHub(home, token) {
     const requests = [];
     const authorized = req => req.headers.authorization === `Bearer ${token}`;
     let sockets = [];
+    const failures = new Map(); // device ID -> HTTP status answered to its PATCH
 
     const emit = event => {
         const message = JSON.stringify({ id: String(Date.now()), time: new Date().toISOString(), specversion: '1.1.0', source: 'mock', ...event });
@@ -45,6 +46,9 @@ async function startMockHub(home, token) {
             const patch = req.url.match(/^\/v1\/devices\/([^/]+)$/);
             if (req.method === 'PATCH' && patch) {
                 const id = decodeURIComponent(patch[1]);
+                if (failures.has(id)) {
+                    return reply(failures.get(id), { error: 'forced failure' });
+                }
                 const device = [home.hub, ...home.devices].find(d => d.id === id);
                 const attributes = Array.isArray(parsed) ? parsed[0].attributes : {};
                 if (device) {
@@ -84,6 +88,8 @@ async function startMockHub(home, token) {
     return {
         requests,
         emit,
+        /** Makes every PATCH of this device answer with `status` (e.g. 400, 401). */
+        failPatch: (id, status) => failures.set(id, status),
         close: () =>
             new Promise(resolve => {
                 for (const s of sockets) {

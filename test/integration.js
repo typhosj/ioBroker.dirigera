@@ -115,6 +115,85 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('command failures', getHarness => {
+            let hub;
+            let home;
+            before(async () => {
+                home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+                hub = await startMockHub(home, TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+            const read = id => call(getHarness().states.getState.bind(getHarness().states), id);
+            const connection = () => read('dirigera.0.info.connection');
+
+            it('connects', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('dirigera', { native: { host: '127.0.0.1', token: TOKEN } });
+                await harness.startAdapterAndWait();
+                await waitFor(connection, s => s && s.val === true, 20_000);
+            });
+
+            it('keeps the connection when the hub answers a command with an HTTP error', async function () {
+                this.timeout(30_000);
+                hub.failPatch(LIGHT, 400);
+                const harness = getHarness();
+                await call(harness.states.setState.bind(harness.states), `dirigera.0.devices.${LIGHT}.lightLevel`, { val: 55, ack: false });
+                await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes(LIGHT)), x => x, 10_000);
+                await sleep(3_000);
+                // Rejected command: never acknowledged, and the hub is still reachable.
+                expect((await read(`dirigera.0.devices.${LIGHT}.lightLevel`)).ack).to.equal(false);
+                expect((await connection()).val).to.equal(true);
+            });
+
+            // Last: the adapter halts and does nothing until the next start.
+            it('halts when the hub rejects the token on a command', async function () {
+                this.timeout(90_000);
+                hub.failPatch(BLINDS, 401);
+                const harness = getHarness();
+                await call(harness.states.setState.bind(harness.states), `dirigera.0.devices.${BLINDS}.blindsTargetLevel`, { val: 50, ack: false });
+                await waitFor(connection, s => s && s.val === false, 15_000);
+                const reads = () => hub.requests.filter(r => r.method === 'GET' && r.url === '/v1/home').length;
+                const before = reads();
+                await sleep(33_000); // the first backoff is 30 s: a retry would show up as a new GET /v1/home
+                expect(reads()).to.equal(before);
+                expect((await connection()).val).to.equal(false);
+            });
+        });
+
+        // The harness is single-use (no restart inside a suite), so the previous run is simulated:
+        // the instance already holds objects of a device the hub no longer lists.
+        suite('device missing at start', getHarness => {
+            let hub;
+            before(async () => {
+                hub = await startMockHub(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8')), TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('marks it unreachable and keeps its objects', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('dirigera', { native: { host: '127.0.0.1', token: TOKEN } });
+                const ghost = 'dirigera.0.devices.ghost_1';
+                await call(harness.objects.setObject.bind(harness.objects), ghost, { type: 'device', common: { name: 'Ghost' }, native: { id: 'ghost_1' } });
+                await call(harness.objects.setObject.bind(harness.objects), `${ghost}.isReachable`, {
+                    type: 'state',
+                    common: { name: 'Reachable', type: 'boolean', role: 'indicator.reachable', read: true, write: false },
+                    native: {},
+                });
+                await call(harness.states.setState.bind(harness.states), `${ghost}.isReachable`, { val: true, ack: true });
+                await harness.startAdapterAndWait();
+                const read = id => call(harness.states.getState.bind(harness.states), id);
+                await waitFor(() => read('dirigera.0.info.connection'), s => s && s.val === true, 20_000);
+                await waitFor(() => read(`${ghost}.isReachable`), s => s && s.val === false && s.ack === true, 10_000);
+                expect(await call(harness.objects.getObject.bind(harness.objects), ghost)).to.not.equal(null);
+            });
+        });
+
         suite('admin commands', getHarness => {
             let hub;
             before(async () => {
