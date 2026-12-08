@@ -1,0 +1,58 @@
+{
+    "cli": true,
+    "target": "directory",
+    "adapterName": "dirigera",
+    "title": "IKEA DIRIGERA",
+    "description": "Connects the IKEA DIRIGERA hub: lights, outlets, blinds, air purifiers, sensors, remotes and scenes, locally and without cloud",
+    "keywords": [
+        "ikea",
+        "dirigera",
+        "zigbee",
+        "matter",
+        "lights",
+        "blinds"
+    ],
+    "contributors": [],
+    "expert": "yes",
+    "features": [
+        "adapter"
+    ],
+    "adminFeatures": [],
+    "type": "iot-systems",
+    "startMode": "daemon",
+    "connectionType": "local",
+    "dataSource": "push",
+    "connectionIndicator": "yes",
+    "adapterSettings": [
+        {
+            "key": "host",
+            "defaultValue": "",
+            "inputType": "text",
+            "label": "Hub IP address"
+        }
+    ],
+    "language": "TypeScript",
+    "nodeVersion": "22",
+    "adminUi": "json",
+    "tools": [
+        "ESLint",
+        "type checking",
+        "Prettier"
+    ],
+    "eslintConfig": "official",
+    "i18n": "JSON",
+    "releaseScript": "yes",
+    "devServer": "no",
+    "indentation": "Space (4)",
+    "quotes": "single",
+    "authorName": "typhosj",
+    "authorGithub": "typhosj",
+    "authorEmail": "typhosj@gmx.de",
+    "gitRemoteProtocol": "HTTPS",
+    "gitCommit": "no",
+    "defaultBranch": "main",
+    "license": "MIT License",
+    "dependabot": "yes",
+    "replay": "C:\\Users\\manuel\\Documents\\repo\\iobroker-adapters\\dirigera\\.create-adapter.json",
+    "creatorVersion": "3.1.5"
+}

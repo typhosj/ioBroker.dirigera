@@ -1,0 +1,110 @@
+{
+    "common": {
+        "name": "dirigera",
+        "version": "0.0.1",
+        "news": {
+            "0.0.1": {
+                "en": "initial release",
+                "de": "Erstveröffentlichung",
+                "ru": "Начальная версия",
+                "pt": "lançamento inicial",
+                "nl": "Eerste uitgave",
+                "fr": "Première version",
+                "it": "Versione iniziale",
+                "es": "Versión inicial",
+                "pl": "Pierwsze wydanie",
+                "uk": "Початкова версія",
+                "zh-cn": "首次出版"
+            }
+        },
+        "titleLang": {
+            "en": "IKEA DIRIGERA",
+            "de": "IKEA DIRIGERA",
+            "ru": "IKEA DIRIGERA",
+            "pt": "IKEA DIRIGERA",
+            "nl": "IKEA DIRIGERA",
+            "fr": "IKEA DIRIGERA",
+            "it": "IKEA DIRIGERA",
+            "es": "IKEA DIRIGERA",
+            "pl": "IKEA DIRIGERA",
+            "uk": "IKEA DIRIGERA",
+            "zh-cn": "IKEA DIRIGERA"
+        },
+        "desc": {
+            "en": "Connects the IKEA DIRIGERA hub: lights, outlets, blinds, air purifiers, sensors, remotes and scenes, locally and without cloud",
+            "de": "Bindet den IKEA-DIRIGERA-Hub ein: Leuchten, Steckdosen, Rollos, Luftreiniger, Sensoren, Fernbedienungen und Szenen, lokal und ohne Cloud",
+            "ru": "Подключает хаб IKEA DIRIGERA: светильники, розетки, шторы, очистители воздуха, датчики, пульты и сцены, локально и без облака",
+            "pt": "Liga o hub IKEA DIRIGERA: luzes, tomadas, estores, purificadores de ar, sensores, comandos e cenas, localmente e sem nuvem",
+            "nl": "Koppelt de IKEA DIRIGERA-hub: lampen, stopcontacten, rolgordijnen, luchtreinigers, sensoren, afstandsbedieningen en scènes, lokaal en zonder cloud",
+            "fr": "Connecte le hub IKEA DIRIGERA : lampes, prises, stores, purificateurs d'air, capteurs, télécommandes et scènes, en local et sans cloud",
+            "it": "Collega l'hub IKEA DIRIGERA: luci, prese, tende, purificatori d'aria, sensori, telecomandi e scene, in locale e senza cloud",
+            "es": "Conecta el hub IKEA DIRIGERA: luces, enchufes, estores, purificadores de aire, sensores, mandos y escenas, en local y sin nube",
+            "pl": "Łączy hub IKEA DIRIGERA: oświetlenie, gniazdka, rolety, oczyszczacze powietrza, czujniki, piloty i sceny, lokalnie i bez chmury",
+            "uk": "Підключає хаб IKEA DIRIGERA: світильники, розетки, штори, очищувачі повітря, датчики, пульти та сцени, локально і без хмари",
+            "zh-cn": "连接 IKEA DIRIGERA 网关：灯具、插座、窗帘、空气净化器、传感器、遥控器和场景，本地运行，无需云端"
+        },
+        "authors": ["typhosj <typhosj@gmx.de>"],
+        "keywords": ["ikea", "dirigera", "zigbee", "matter", "lights", "blinds"],
+        "licenseInformation": {
+            "type": "free",
+            "license": "MIT"
+        },
+        "platform": "Javascript/Node.js",
+        "icon": "dirigera.png",
+        "enabled": true,
+        "extIcon": "https://raw.githubusercontent.com/typhosj/ioBroker.dirigera/main/admin/dirigera.png",
+        "readme": "https://github.com/typhosj/ioBroker.dirigera/blob/main/README.md",
+        "loglevel": "info",
+        "tier": 3,
+        "mode": "daemon",
+        "type": "iot-systems",
+        "compact": true,
+        "nogit": true,
+        "connectionType": "local",
+        "dataSource": "push",
+        "messagebox": true,
+        "adminUI": {
+            "config": "json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=6.0.11"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=7.6.20"
+            }
+        ]
+    },
+    "encryptedNative": ["token"],
+    "protectedNative": ["token"],
+    "native": {
+        "host": "",
+        "token": ""
+    },
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": "Information"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": "Connected to the hub",
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        }
+    ]
+}
