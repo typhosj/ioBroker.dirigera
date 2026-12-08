@@ -12,7 +12,10 @@ const BLINDS = '0b1e8c3a-1111-4c1d-9e2f-000000000003_1';
 const ENV = '0b1e8c3a-1111-4c1d-9e2f-000000000005_1';
 const CONTROLLER = '0b1e8c3a-1111-4c1d-9e2f-00000000000c_1';
 
-process.env.DIRIGERA_TEST_INSECURE_TLS = '1';
+// The adapter process loads mock-hub-tls.js, which accepts the mock hub's self-signed certificate.
+const ADAPTER_ENV = {
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require ${JSON.stringify(path.join(__dirname, 'mock-hub-tls.js'))}`.trim(),
+};
 
 function call(fn, ...args) {
     return new Promise((resolve, reject) => fn(...args, (err, result) => (err ? reject(err) : resolve(result))));
@@ -54,7 +57,7 @@ tests.integration(path.join(__dirname, '..'), {
                 await harness.changeAdapterConfig('dirigera', {
                     native: { host: '127.0.0.1', token: TOKEN },
                 });
-                await harness.startAdapterAndWait();
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
 
                 const getState = async id => call(harness.states.getState.bind(harness.states), id);
                 const getObject = async id => call(harness.objects.getObject.bind(harness.objects), id);
@@ -136,7 +139,7 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(60_000);
                 const harness = getHarness();
                 await harness.changeAdapterConfig('dirigera', { native: { host: '127.0.0.1', token: TOKEN } });
-                await harness.startAdapterAndWait();
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 await waitFor(connection, s => s && s.val === true, 20_000);
             });
 
@@ -191,7 +194,7 @@ tests.integration(path.join(__dirname, '..'), {
                     native: {},
                 });
                 await call(harness.states.setState.bind(harness.states), `${ghost}.isReachable`, { val: true, ack: true });
-                await harness.startAdapterAndWait();
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 const read = id => call(harness.states.getState.bind(harness.states), id);
                 await waitFor(() => read('dirigera.0.info.connection'), s => s && s.val === true, 20_000);
                 await waitFor(() => read(`${ghost}.isReachable`), s => s && s.val === false && s.ack === true, 10_000);
@@ -214,7 +217,7 @@ tests.integration(path.join(__dirname, '..'), {
                 await harness.changeAdapterConfig('dirigera', {
                     native: { host: '127.0.0.1', token: TOKEN },
                 });
-                await harness.startAdapterAndWait();
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 await waitFor(
                     () => call(harness.states.getState.bind(harness.states), 'dirigera.0.info.connection'),
                     s => s && s.val === true,

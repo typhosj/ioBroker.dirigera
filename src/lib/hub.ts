@@ -312,8 +312,8 @@ export interface Client {
 }
 
 /**
- * Loads the ESM-only library and creates a client. `DIRIGERA_TEST_INSECURE_TLS=1` turns off the
- * pinned hub certificate for the integration test's mock hub; the configuration cannot set it.
+ * Loads the ESM-only library and creates a client. The library always checks the hub certificate
+ * against the pinned IKEA CA; nothing in the adapter can turn that off.
  *
  * @param host Hub address (IPv4, host name or bracketed IPv6).
  * @param token Access token; omitted before pairing.
@@ -321,11 +321,7 @@ export interface Client {
 export async function loadClient(host: string, token?: string): Promise<Client> {
     // build-adapter (esbuild, CJS) turns this into require(); require() of the ESM-only library needs Node >= 22.12 (engines).
     const { createDirigeraClient } = await import('dirigera');
-    const client = await createDirigeraClient({
-        gatewayIP: host,
-        accessToken: token,
-        rejectUnauthorized: process.env.DIRIGERA_TEST_INSECURE_TLS !== '1',
-    });
+    const client = await createDirigeraClient({ gatewayIP: host, accessToken: token });
     return {
         home: () => client.home(),
         authenticate: () => client.authenticate(),

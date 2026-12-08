@@ -1,5 +1,7 @@
 import 'chai-as-promised';
 import { expect } from 'chai';
+import * as https from 'node:https';
+import { generate } from 'selfsigned';
 import * as sinon from 'sinon';
 
 import {
@@ -9,6 +11,7 @@ import {
     httpStatus,
     ipFromMdnsResponse,
     isAuthError,
+    loadClient,
     nextBackoff,
     parseHost,
     withDeadline,
@@ -307,4 +310,42 @@ describe('ipFromMdnsResponse', () => {
             expect(ipFromMdnsResponse(raw)).to.equal(undefined);
         }
     });
+});
+
+describe('loadClient', () => {
+    // A hub on 127.0.0.1:8443 whose certificate is self-signed, not issued by the IKEA CA.
+    let server: https.Server;
+    const before_ = process.env.DIRIGERA_TEST_INSECURE_TLS;
+    before(async () => {
+        const pems = await generate([{ name: 'commonName', value: '127.0.0.1' }], {
+            keySize: 2048,
+            algorithm: 'sha256',
+        });
+        server = https.createServer({ key: pems.private, cert: pems.cert }, (_req, res) => {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end('{}');
+        });
+        await new Promise<void>(resolve => server.listen(8443, '127.0.0.1', resolve));
+    });
+    after(async () => {
+        if (before_ === undefined) {
+            delete process.env.DIRIGERA_TEST_INSECURE_TLS;
+        } else {
+            process.env.DIRIGERA_TEST_INSECURE_TLS = before_;
+        }
+        await new Promise<void>(resolve => server.close(() => resolve()));
+    });
+
+    // The former test switch must not weaken the check any more, whatever its value.
+    for (const value of [undefined, '1', 'true', '0', '']) {
+        it(`refuses a hub certificate the IKEA CA did not issue (DIRIGERA_TEST_INSECURE_TLS=${JSON.stringify(value)})`, async () => {
+            if (value === undefined) {
+                delete process.env.DIRIGERA_TEST_INSECURE_TLS;
+            } else {
+                process.env.DIRIGERA_TEST_INSECURE_TLS = value;
+            }
+            const client = await loadClient('127.0.0.1', 'token');
+            await expect(client.home()).to.be.rejectedWith(/certificate/i);
+        });
+    }
 });

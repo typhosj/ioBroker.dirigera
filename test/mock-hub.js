@@ -1,7 +1,7 @@
 'use strict';
 
 // Minimal DIRIGERA hub for the integration test: HTTPS + WebSocket on 127.0.0.1:8443 with a
-// self-signed certificate (the adapter runs with DIRIGERA_TEST_INSECURE_TLS=1).
+// self-signed certificate (the adapter process loads mock-hub-tls.js to accept it).
 
 const https = require('node:https');
 const selfsigned = require('selfsigned');
