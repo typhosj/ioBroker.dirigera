@@ -248,8 +248,9 @@ export function ipFromMdnsResponse(response: unknown): string | undefined {
  *
  * @param timeoutMs Time to wait for an answer, in milliseconds.
  * @param timers Timer functions of the adapter.
+ * @param signal Aborting it ends the discovery with an error and closes the sockets (adapter unload).
  */
-export function discoverHub(timeoutMs: number, timers: Timers): Promise<string> {
+export function discoverHub(timeoutMs: number, timers: Timers, signal?: AbortSignal): Promise<string> {
     const server = createMdnsServer({ reuseAddr: true, loopback: false, noInit: true });
     return new Promise((resolve, reject) => {
         let done = false;
@@ -267,6 +268,7 @@ export function discoverHub(timeoutMs: number, timers: Timers): Promise<string> 
                 resolve(ip as string);
             }
         };
+        signal?.addEventListener('abort', () => finish(new Error('Discovery cancelled')), { once: true });
         handle = timers.set(() => finish(new Error(`No hub answered within ${timeoutMs / 1000} s`)), timeoutMs);
         server.on('response', response => {
             const ip = ipFromMdnsResponse(response);
@@ -282,6 +284,10 @@ export function discoverHub(timeoutMs: number, timers: Timers): Promise<string> 
             ]),
         );
         server.on('error', error => finish(error));
+        if (signal?.aborted) {
+            finish(new Error('Discovery cancelled'));
+            return;
+        }
         try {
             server.initServer();
         } catch (error) {

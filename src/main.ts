@@ -38,6 +38,8 @@ const ALIVE_WINDOW_MS = 75_000;
 const ALIVE_CHECK_MS = 15_000;
 const RELOAD_DEBOUNCE_MS = 2_000;
 const DISCOVERY_MS = 10_000;
+/** The library pings every 30 s and the hub answers; a longer silence means a missed pong, i.e. a possible silent reconnect that lost events. */
+const EVENT_GAP_MS = 35_000;
 /** The library retries the token request for 60 s; give it a little more. */
 const PAIR_DEADLINE_MS = 70_000;
 
@@ -92,6 +94,8 @@ class Dirigera extends utils.Adapter {
     private reloadTimer: ioBroker.Timeout | undefined;
     private aliveTimer: ioBroker.Interval | undefined;
     private stopping = false;
+    /** Aborts a running mDNS discovery on unload. */
+    private discovery: AbortController | undefined;
     private lang: Lang = 'en';
     /** Set when the hub rejected the token; nothing reconnects until the next start. */
     private halted = false;
@@ -180,11 +184,18 @@ class Dirigera extends utils.Adapter {
     private async answer(command: string, message: Record<string, unknown>): Promise<Record<string, unknown>> {
         switch (command) {
             case 'discover': {
+                this.discovery?.abort();
+                const controller = new AbortController();
+                this.discovery = controller;
                 try {
-                    const host = await discoverHub(DISCOVERY_MS, this.timers);
+                    const host = await discoverHub(DISCOVERY_MS, this.timers, controller.signal);
                     return { native: { host }, result: this.text('found', host) };
                 } catch {
                     return { error: this.text('notFound') };
+                } finally {
+                    if (this.discovery === controller) {
+                        this.discovery = undefined;
+                    }
                 }
             }
             case 'pair': {
@@ -266,6 +277,9 @@ class Dirigera extends utils.Adapter {
     }
 
     private async setConnected(value: boolean): Promise<void> {
+        if (value && this.stopping) {
+            return; // a connect that finished during unload must not leave info.connection true
+        }
         if (value && !this.hubUp) {
             this.log.info(`Connected to the DIRIGERA hub at ${this.hubHost}.`);
         }
@@ -417,7 +431,11 @@ class Dirigera extends utils.Adapter {
         if (this.stopping) {
             return;
         }
-        this.lastMessageAt = Date.now();
+        const now = Date.now();
+        if (this.lastMessageAt > 0 && now - this.lastMessageAt > EVENT_GAP_MS) {
+            this.scheduleReload();
+        }
+        this.lastMessageAt = now;
         const event = parseEvent(raw);
         if (event.kind === 'reload') {
             this.scheduleReload();
@@ -535,6 +553,7 @@ class Dirigera extends utils.Adapter {
             this.stopping = true;
             this.client?.stop();
             this.queue?.stop();
+            this.discovery?.abort();
             if (this.retryTimer) {
                 this.clearTimeout(this.retryTimer);
             }
