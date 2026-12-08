@@ -11,6 +11,7 @@ import {
     parseHome,
     stateDefs,
     stateValues,
+    toCommand,
     type HubDevice,
 } from './mapping';
 
@@ -301,5 +302,79 @@ describe('infoValues', () => {
             otaStatus: 'upToDate',
         });
         expect(infoValues(device(ID.motion))).to.deep.include({ room: null, otaStatus: null });
+    });
+});
+
+describe('toCommand', () => {
+    it('sends booleans and numbers within range unchanged', () => {
+        expect(toCommand(device(ID.light), 'isOn', false)).to.deep.equal({
+            ok: true,
+            attributes: { isOn: false },
+            unchanged: false,
+        });
+        expect(toCommand(device(ID.light), 'lightLevel', 40)).to.deep.equal({
+            ok: true,
+            attributes: { lightLevel: 40 },
+            unchanged: false,
+        });
+        expect(toCommand(device(ID.light), 'lightLevel', 1).ok).to.equal(true);
+        expect(toCommand(device(ID.light), 'lightLevel', 100).ok).to.equal(true);
+    });
+
+    it('clamps numbers outside the range and warns', () => {
+        const low = toCommand(device(ID.light), 'lightLevel', 0);
+        expect(low).to.deep.include({ ok: true, attributes: { lightLevel: 1 } });
+        expect(low.warning).to.match(/outside 1–100/);
+        expect(toCommand(device(ID.light), 'lightLevel', 101)).to.deep.include({ attributes: { lightLevel: 100 } });
+        expect(toCommand(device(ID.light), 'lightLevel', -1)).to.deep.include({ attributes: { lightLevel: 1 } });
+        expect(toCommand(device(ID.light), 'colorTemperature', 6500)).to.deep.include({
+            attributes: { colorTemperature: 4000 },
+        });
+        expect(toCommand(device(ID.light), 'colorTemperature', 1000)).to.deep.include({
+            attributes: { colorTemperature: 2202 },
+        });
+    });
+
+    it('rejects wrong types without coercion', () => {
+        const values: unknown[] = ['50', null, undefined, Number.NaN, Infinity, true, {}];
+        for (const value of values) {
+            const command = toCommand(device(ID.light), 'lightLevel', value);
+            expect(command.ok, String(value)).to.equal(false);
+        }
+        expect(toCommand(device(ID.light), 'isOn', 1).ok).to.equal(false);
+        expect(toCommand(device(ID.light), 'isOn', 'true').ok).to.equal(false);
+    });
+
+    it('converts saturation, blind direction and fan mode to hub values', () => {
+        expect(toCommand(device(ID.light), 'colorSaturation', 25)).to.deep.include({
+            attributes: { colorSaturation: 0.25 },
+        });
+        expect(toCommand(device(ID.blinds), 'blindsTargetLevel', 100)).to.deep.include({
+            attributes: { blindsTargetLevel: 0 },
+        });
+        expect(toCommand(device(ID.blinds), 'blindsTargetLevel', 0)).to.deep.include({
+            attributes: { blindsTargetLevel: 100 },
+        });
+        expect(toCommand(device(ID.purifier), 'fanMode', 4)).to.deep.include({ attributes: { fanMode: 'high' } });
+    });
+
+    it('accepts only defined integer fan codes', () => {
+        expect(toCommand(device(ID.purifier), 'fanMode', 2.5).ok).to.equal(false);
+        expect(toCommand(device(ID.purifier), 'fanMode', 6).ok).to.equal(false);
+        expect(toCommand(device(ID.purifier), 'fanMode', -1).ok).to.equal(false);
+    });
+
+    it('refuses attributes the device does not accept or that are read-only', () => {
+        expect(toCommand(device(ID.environment), 'currentCO2', 400)).to.deep.include({ ok: false });
+        expect(toCommand(device(ID.blinds), 'blindsCurrentLevel', 50)).to.deep.include({ ok: false });
+        expect(toCommand(device(ID.motion), 'isOn', true)).to.deep.include({ ok: false });
+        expect(toCommand(device(ID.light), 'nonsense', 1)).to.deep.include({ ok: false });
+    });
+
+    it('marks a command that matches the last hub value as unchanged', () => {
+        expect(toCommand(device(ID.light), 'lightLevel', 80)).to.deep.include({ unchanged: true });
+        expect(toCommand(device(ID.light), 'isOn', true)).to.deep.include({ unchanged: true });
+        expect(toCommand(device(ID.blinds), 'blindsTargetLevel', 85)).to.deep.include({ unchanged: true });
+        expect(toCommand(device(ID.purifier), 'fanMode', 1)).to.deep.include({ unchanged: true });
     });
 });

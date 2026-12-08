@@ -600,3 +600,51 @@ export function infoValues(device: HubDevice): Record<string, string | null> {
         otaStatus: text(device.attributes.otaStatus),
     };
 }
+
+/** Result of a state change: a hub command, or the reason it was refused. */
+export type Command =
+    { ok: true; attributes: Attributes; unchanged: boolean; warning?: string } | { ok: false; warning: string };
+
+/**
+ * Validates a state change and converts it to the hub attribute value. Numbers outside the range are clamped.
+ *
+ * @param device Validated device.
+ * @param key Hub attribute key (state ID segment).
+ * @param value Value written to the state; untrusted.
+ */
+export function toCommand(device: HubDevice, key: string, value: unknown): Command {
+    const spec = specFor(key, device.deviceType);
+    if (!spec || spec.writeRole === undefined || !device.canReceive.has(key)) {
+        return { ok: false, warning: `${key} is not writable on this device` };
+    }
+    if (spec.type === 'number') {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+            return { ok: false, warning: `${key} needs a number, got ${JSON.stringify(value) ?? String(value)}` };
+        }
+        if (spec.states !== undefined && (!Number.isInteger(value) || !(String(value) in spec.states))) {
+            return { ok: false, warning: `${key} must be one of ${Object.keys(spec.states).join(', ')}` };
+        }
+    } else if (typeof value !== spec.type) {
+        return { ok: false, warning: `${key} needs a ${spec.type}, got ${JSON.stringify(value) ?? String(value)}` };
+    }
+    let next = value as Scalar;
+    let warning: string | undefined;
+    const range = rangeOf(spec, device);
+    if (typeof next === 'number' && range) {
+        const clamped = Math.min(range[1], Math.max(range[0], next));
+        if (clamped !== next) {
+            warning = `${key} ${next} is outside ${range[0]}–${range[1]}, sending ${clamped}`;
+            next = clamped;
+        }
+    }
+    const hubValue = spec.toHub ? spec.toHub(next) : next;
+    const command: Command = {
+        ok: true,
+        attributes: { [key]: hubValue },
+        unchanged: device.attributes[key] === hubValue,
+    };
+    if (warning !== undefined) {
+        command.warning = warning;
+    }
+    return command;
+}
