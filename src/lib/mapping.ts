@@ -137,3 +137,466 @@ export function objectId(raw: string): string {
 export function displayName(device: HubDevice): string {
     return device.customName || str(device.attributes.model) || device.id;
 }
+
+export type Scalar = boolean | number | string;
+
+/** A state to create: its ID segment and the ioBroker common part. */
+export interface StateDef {
+    /** Attribute key, or a fixed key such as `isReachable`. */
+    key: string;
+    /** Object common part. */
+    common: ioBroker.StateCommon;
+}
+
+/** One hub attribute mapped to a state. */
+export interface AttributeSpec {
+    /** Hub attribute key. */
+    key: string;
+    /** Device types that carry the attribute, or `any`. */
+    deviceTypes: readonly string[] | 'any';
+    /** State type. */
+    type: 'boolean' | 'number' | 'string';
+    /** Display name of the state. */
+    name: string;
+    /** Role when the device accepts the attribute; absent means never writable. */
+    writeRole?: string;
+    /** Role when the device does not accept the attribute. */
+    readRole: string;
+    /** Unit of the state value. */
+    unit?: string;
+    /** Lower bound of the state value. */
+    min?: number;
+    /** Upper bound of the state value. */
+    max?: number;
+    /** Enumerated values of the state. */
+    states?: Record<string, string>;
+    /** Hub value to state value; undefined when the hub value is not representable. */
+    toState?: (value: unknown) => Scalar | undefined;
+    /** Validated, clamped state value to hub value. */
+    toHub?: (value: Scalar) => unknown;
+}
+
+export const CONTROLLER_TYPES: readonly string[] = [
+    'shortcutController',
+    'lightController',
+    'soundController',
+    'blindsController',
+    'genericSwitch',
+];
+
+export const FAN_MODES = ['off', 'auto', 'low', 'medium', 'high', 'on'] as const;
+
+const METERED = ['outlet', 'electricalSensor'];
+const BATTERY_TYPES = 'any';
+
+function finite(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+const invertPercent = {
+    toState: (value: unknown): Scalar | undefined => {
+        const n = finite(value);
+        return n === undefined ? undefined : 100 - n;
+    },
+    toHub: (value: Scalar): unknown => 100 - (value as number),
+};
+
+export const ATTRIBUTES: readonly AttributeSpec[] = [
+    {
+        key: 'isOn',
+        deviceTypes: ['light'],
+        type: 'boolean',
+        name: 'On',
+        writeRole: 'switch.light',
+        readRole: 'sensor.light',
+    },
+    {
+        key: 'isOn',
+        deviceTypes: ['outlet'],
+        type: 'boolean',
+        name: 'On',
+        writeRole: 'switch',
+        readRole: 'sensor.switch',
+    },
+    {
+        key: 'lightLevel',
+        deviceTypes: ['light'],
+        type: 'number',
+        name: 'Brightness',
+        writeRole: 'level.dimmer',
+        readRole: 'value.dimmer',
+        unit: '%',
+        min: 1,
+        max: 100,
+    },
+    {
+        key: 'colorTemperature',
+        deviceTypes: ['light'],
+        type: 'number',
+        name: 'Colour temperature',
+        writeRole: 'level.color.temperature',
+        readRole: 'value',
+        unit: 'K',
+    },
+    {
+        key: 'colorHue',
+        deviceTypes: ['light'],
+        type: 'number',
+        name: 'Hue',
+        writeRole: 'level.color.hue',
+        readRole: 'value',
+        unit: '°',
+        min: 0,
+        max: 360,
+    },
+    {
+        key: 'colorSaturation',
+        deviceTypes: ['light'],
+        type: 'number',
+        name: 'Saturation',
+        writeRole: 'level.color.saturation',
+        readRole: 'value',
+        unit: '%',
+        min: 0,
+        max: 100,
+        toState: (value: unknown): Scalar | undefined => {
+            const n = finite(value);
+            return n === undefined ? undefined : Math.round(n * 100);
+        },
+        toHub: (value: Scalar): unknown => (value as number) / 100,
+    },
+    {
+        key: 'blindsTargetLevel',
+        deviceTypes: ['blinds'],
+        type: 'number',
+        name: 'Target position (100 = open)',
+        writeRole: 'level.blind',
+        readRole: 'value.blind',
+        unit: '%',
+        min: 0,
+        max: 100,
+        ...invertPercent,
+    },
+    {
+        key: 'blindsCurrentLevel',
+        deviceTypes: ['blinds'],
+        type: 'number',
+        name: 'Current position (100 = open)',
+        readRole: 'value.blind',
+        unit: '%',
+        min: 0,
+        max: 100,
+        ...invertPercent,
+    },
+    {
+        key: 'blindsState',
+        deviceTypes: ['blinds'],
+        type: 'string',
+        name: 'Movement',
+        readRole: 'text',
+        states: { stopped: 'stopped', up: 'up', down: 'down' },
+    },
+    {
+        key: 'currentActivePower',
+        deviceTypes: METERED,
+        type: 'number',
+        name: 'Power',
+        readRole: 'value.power',
+        unit: 'W',
+    },
+    {
+        key: 'currentVoltage',
+        deviceTypes: METERED,
+        type: 'number',
+        name: 'Voltage',
+        readRole: 'value.voltage',
+        unit: 'V',
+    },
+    { key: 'currentAmps', deviceTypes: METERED, type: 'number', name: 'Current', readRole: 'value.current', unit: 'A' },
+    {
+        key: 'totalEnergyConsumed',
+        deviceTypes: METERED,
+        type: 'number',
+        name: 'Energy',
+        readRole: 'value.energy',
+        unit: 'kWh',
+    },
+    {
+        key: 'childLock',
+        deviceTypes: ['outlet', 'airPurifier'],
+        type: 'boolean',
+        name: 'Child lock',
+        writeRole: 'switch.enable',
+        readRole: 'indicator',
+    },
+    {
+        key: 'statusLight',
+        deviceTypes: ['outlet', 'airPurifier'],
+        type: 'boolean',
+        name: 'Status light',
+        writeRole: 'switch.enable',
+        readRole: 'indicator',
+    },
+    {
+        key: 'fanMode',
+        deviceTypes: ['airPurifier'],
+        type: 'number',
+        name: 'Fan mode',
+        writeRole: 'level.mode.fan',
+        readRole: 'value',
+        min: 0,
+        max: FAN_MODES.length - 1,
+        states: Object.fromEntries(FAN_MODES.map((mode, index) => [String(index), mode])),
+        toState: (value: unknown): Scalar | undefined => {
+            const index = typeof value === 'string' ? (FAN_MODES as readonly string[]).indexOf(value) : -1;
+            return index < 0 ? undefined : index;
+        },
+        toHub: (value: Scalar): unknown => FAN_MODES[value as number],
+    },
+    {
+        key: 'currentPM25',
+        deviceTypes: ['airPurifier', 'environmentSensor'],
+        type: 'number',
+        name: 'PM2.5',
+        readRole: 'value.pm25',
+        unit: 'µg/m³',
+    },
+    {
+        key: 'filterAlarmStatus',
+        deviceTypes: ['airPurifier'],
+        type: 'boolean',
+        name: 'Replace filter',
+        readRole: 'indicator.maintenance.filter',
+    },
+    {
+        key: 'filterElapsedTime',
+        deviceTypes: ['airPurifier'],
+        type: 'number',
+        name: 'Filter elapsed time',
+        readRole: 'value',
+        unit: 'min',
+    },
+    {
+        key: 'filterLifetime',
+        deviceTypes: ['airPurifier'],
+        type: 'number',
+        name: 'Filter lifetime',
+        readRole: 'value',
+        unit: 'min',
+    },
+    {
+        key: 'currentTemperature',
+        deviceTypes: ['environmentSensor'],
+        type: 'number',
+        name: 'Temperature',
+        readRole: 'value.temperature',
+        unit: '°C',
+    },
+    {
+        key: 'currentRH',
+        deviceTypes: ['environmentSensor'],
+        type: 'number',
+        name: 'Humidity',
+        readRole: 'value.humidity',
+        unit: '%',
+    },
+    {
+        key: 'currentCO2',
+        deviceTypes: ['environmentSensor'],
+        type: 'number',
+        name: 'CO2',
+        readRole: 'value.co2',
+        unit: 'ppm',
+    },
+    {
+        key: 'vocIndex',
+        deviceTypes: ['environmentSensor'],
+        type: 'number',
+        name: 'VOC index',
+        readRole: 'value',
+        min: 1,
+        max: 500,
+    },
+    {
+        key: 'illuminance',
+        deviceTypes: ['lightSensor'],
+        type: 'number',
+        name: 'Illuminance',
+        readRole: 'value.brightness',
+        unit: 'lx',
+    },
+    {
+        key: 'isDetected',
+        deviceTypes: ['motionSensor', 'occupancySensor'],
+        type: 'boolean',
+        name: 'Detected',
+        readRole: 'sensor.motion',
+    },
+    { key: 'isOpen', deviceTypes: ['openCloseSensor'], type: 'boolean', name: 'Open', readRole: 'sensor.window' },
+    {
+        key: 'waterLeakDetected',
+        deviceTypes: ['waterSensor'],
+        type: 'boolean',
+        name: 'Water leak',
+        readRole: 'sensor.alarm.flood',
+    },
+    {
+        key: 'batteryPercentage',
+        deviceTypes: BATTERY_TYPES,
+        type: 'number',
+        name: 'Battery',
+        readRole: 'value.battery',
+        unit: '%',
+        min: 0,
+        max: 100,
+    },
+];
+
+function applies(spec: AttributeSpec, deviceType: string): boolean {
+    return spec.deviceTypes === 'any' || spec.deviceTypes.includes(deviceType);
+}
+
+/**
+ * Attribute spec for a hub attribute on a device type.
+ *
+ * @param key Hub attribute key.
+ * @param deviceType Hub device type.
+ */
+export function specFor(key: string, deviceType: string): AttributeSpec | undefined {
+    return ATTRIBUTES.find(spec => spec.key === key && applies(spec, deviceType));
+}
+
+/**
+ * Range in state units; the colour temperature range comes from the device and is sorted.
+ *
+ * @param spec Attribute spec.
+ * @param device Validated device.
+ */
+export function rangeOf(spec: AttributeSpec, device: HubDevice): [number, number] | undefined {
+    if (spec.key === 'colorTemperature') {
+        const a = finite(device.attributes.colorTemperatureMin);
+        const b = finite(device.attributes.colorTemperatureMax);
+        return a === undefined || b === undefined ? undefined : [Math.min(a, b), Math.max(a, b)];
+    }
+    return spec.min === undefined || spec.max === undefined ? undefined : [spec.min, spec.max];
+}
+
+function convertIn(spec: AttributeSpec, raw: unknown): Scalar | undefined {
+    if (spec.toState) {
+        return spec.toState(raw);
+    }
+    if (spec.type === 'number') {
+        return finite(raw);
+    }
+    return typeof raw === spec.type ? (raw as Scalar) : undefined;
+}
+
+const PRESS_STATES: Record<string, string> = {
+    singlePress: 'singlePress',
+    doublePress: 'doublePress',
+    longPress: 'longPress',
+};
+
+/**
+ * State definitions for a device: reachability first, then every mapped attribute the hub sends,
+ * then `lastPress` for button devices.
+ *
+ * @param device Validated device.
+ */
+export function stateDefs(device: HubDevice): StateDef[] {
+    const defs: StateDef[] = [
+        {
+            key: 'isReachable',
+            common: { name: 'Reachable', type: 'boolean', role: 'indicator.reachable', read: true, write: false },
+        },
+    ];
+    for (const spec of ATTRIBUTES) {
+        if (!applies(spec, device.deviceType) || !(spec.key in device.attributes)) {
+            continue;
+        }
+        const writable = spec.writeRole !== undefined && device.canReceive.has(spec.key);
+        const common: ioBroker.StateCommon = {
+            name: spec.name,
+            type: spec.type,
+            role: writable && spec.writeRole ? spec.writeRole : spec.readRole,
+            read: true,
+            write: writable,
+        };
+        if (spec.unit !== undefined) {
+            common.unit = spec.unit;
+        }
+        const range = rangeOf(spec, device);
+        if (range) {
+            common.min = range[0];
+            common.max = range[1];
+        }
+        if (spec.states !== undefined) {
+            common.states = spec.states;
+        }
+        defs.push({ key: spec.key, common });
+    }
+    if (CONTROLLER_TYPES.includes(device.deviceType)) {
+        defs.push({
+            key: 'lastPress',
+            common: {
+                name: 'Last button press',
+                type: 'string',
+                role: 'text',
+                read: true,
+                write: false,
+                states: PRESS_STATES,
+            },
+        });
+    }
+    return defs;
+}
+
+/**
+ * Converts the hub attributes it knows to state values. Invalid values are dropped.
+ *
+ * @param deviceType Hub device type.
+ * @param attributes Hub attributes, full or partial.
+ */
+export function stateValues(deviceType: string, attributes: Attributes): Map<string, Scalar> {
+    const values = new Map<string, Scalar>();
+    for (const spec of ATTRIBUTES) {
+        if (!applies(spec, deviceType) || !(spec.key in attributes)) {
+            continue;
+        }
+        const value = convertIn(spec, attributes[spec.key]);
+        if (value !== undefined) {
+            values.set(spec.key, value);
+        }
+    }
+    return values;
+}
+
+export const INFO_STATES: readonly StateDef[] = [
+    { key: 'model', common: { name: 'Model', type: 'string', role: 'info.model', read: true, write: false } },
+    {
+        key: 'firmwareVersion',
+        common: { name: 'Firmware', type: 'string', role: 'info.firmware', read: true, write: false },
+    },
+    { key: 'room', common: { name: 'Room', type: 'string', role: 'text', read: true, write: false } },
+    { key: 'lastSeen', common: { name: 'Last seen', type: 'string', role: 'date', read: true, write: false } },
+    {
+        key: 'otaStatus',
+        common: { name: 'Firmware update status', type: 'string', role: 'text', read: true, write: false },
+    },
+];
+
+/**
+ * Information states of a device; `null` where the hub has no value.
+ *
+ * @param device Validated device.
+ */
+export function infoValues(device: HubDevice): Record<string, string | null> {
+    const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+    return {
+        model: text(device.attributes.model),
+        firmwareVersion: text(device.attributes.firmwareVersion),
+        room: text(device.room),
+        lastSeen: text(device.lastSeen),
+        otaStatus: text(device.attributes.otaStatus),
+    };
+}

@@ -2,7 +2,17 @@ import { expect } from 'chai';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { displayName, objectId, parseDevice, parseHome } from './mapping';
+import {
+    CONTROLLER_TYPES,
+    displayName,
+    infoValues,
+    objectId,
+    parseDevice,
+    parseHome,
+    stateDefs,
+    stateValues,
+    type HubDevice,
+} from './mapping';
 
 export const HOME: unknown = JSON.parse(readFileSync(join(__dirname, '../../test/fixtures/home.json'), 'utf8'));
 export const ID = {
@@ -116,5 +126,180 @@ describe('displayName', () => {
         expect(unnamed && displayName(unnamed)).to.equal('TRADFRI bulb');
         const bare = parseDevice({ id: 'u_2', deviceType: 'light' });
         expect(bare && displayName(bare)).to.equal('u_2');
+    });
+});
+
+function device(id: string): HubDevice {
+    const found = parseHome(HOME).devices.find(d => d.id === id);
+    if (!found) {
+        throw new Error(`fixture device ${id} missing`);
+    }
+    return found;
+}
+
+function defsByKey(id: string): Record<string, ioBroker.StateCommon> {
+    return Object.fromEntries(stateDefs(device(id)).map(def => [def.key, def.common]));
+}
+
+describe('stateDefs', () => {
+    it('creates writable light states with per-device colour temperature range', () => {
+        const defs = defsByKey(ID.light);
+        expect(Object.keys(defs)).to.deep.equal([
+            'isReachable',
+            'isOn',
+            'lightLevel',
+            'colorTemperature',
+            'colorHue',
+            'colorSaturation',
+        ]);
+        expect(defs.isReachable).to.deep.include({ type: 'boolean', role: 'indicator.reachable', write: false });
+        expect(defs.isOn).to.deep.include({ type: 'boolean', role: 'switch.light', read: true, write: true });
+        expect(defs.lightLevel).to.deep.include({ role: 'level.dimmer', unit: '%', min: 1, max: 100, write: true });
+        expect(defs.colorTemperature).to.deep.include({
+            role: 'level.color.temperature',
+            unit: 'K',
+            min: 2202,
+            max: 4000,
+        });
+        expect(defs.colorHue).to.deep.include({ role: 'level.color.hue', unit: '°', min: 0, max: 360 });
+        expect(defs.colorSaturation).to.deep.include({ role: 'level.color.saturation', unit: '%', min: 0, max: 100 });
+    });
+
+    it('uses the read-only role when the device does not accept the attribute', () => {
+        const raw = parseDevice({
+            id: 'l_1',
+            deviceType: 'light',
+            attributes: { isOn: true, lightLevel: 10, colorHue: 5 },
+            capabilities: { canReceive: [] },
+        });
+        const defs = Object.fromEntries(stateDefs(raw as HubDevice).map(d => [d.key, d.common]));
+        expect(defs.isOn).to.deep.include({ role: 'sensor.light', write: false });
+        expect(defs.lightLevel).to.deep.include({ role: 'value.dimmer', write: false });
+        expect(defs.colorHue).to.deep.include({ role: 'value', write: false });
+    });
+
+    it('never makes a read-only attribute writable even if the hub accepts it', () => {
+        const defs = defsByKey(ID.blinds);
+        expect(defs.blindsCurrentLevel).to.deep.include({ role: 'value.blind', write: false });
+        expect(defs.blindsState).to.deep.include({ type: 'string', role: 'text', write: false });
+        expect(defs.blindsTargetLevel).to.deep.include({ role: 'level.blind', write: true, min: 0, max: 100 });
+        expect(defs.batteryPercentage).to.deep.include({ role: 'value.battery', unit: '%' });
+    });
+
+    it('maps outlet switching, metering and settings', () => {
+        const defs = defsByKey(ID.outlet);
+        expect(defs.isOn).to.deep.include({ role: 'switch', write: true });
+        expect(defs.lightLevel).to.equal(undefined);
+        expect(defs.currentActivePower).to.deep.include({ role: 'value.power', unit: 'W' });
+        expect(defs.currentVoltage).to.deep.include({ role: 'value.voltage', unit: 'V' });
+        expect(defs.currentAmps).to.deep.include({ role: 'value.current', unit: 'A' });
+        expect(defs.totalEnergyConsumed).to.deep.include({ role: 'value.energy', unit: 'kWh' });
+        expect(defs.childLock).to.deep.include({ role: 'switch.enable', write: true });
+        expect(defs.statusLight).to.deep.include({ role: 'switch.enable', write: true });
+    });
+
+    it('maps the air purifier fan mode as a number with states', () => {
+        const defs = defsByKey(ID.purifier);
+        expect(defs.fanMode).to.deep.include({ type: 'number', role: 'level.mode.fan', write: true, min: 0, max: 5 });
+        expect(defs.fanMode.states).to.deep.equal({ 0: 'off', 1: 'auto', 2: 'low', 3: 'medium', 4: 'high', 5: 'on' });
+        expect(defs.filterAlarmStatus).to.deep.include({ role: 'indicator.maintenance.filter' });
+        expect(defs.filterLifetime).to.deep.include({ role: 'value', unit: 'min' });
+        expect(defs.currentPM25).to.deep.include({ role: 'value.pm25', unit: 'µg/m³' });
+        expect(defs.motorState).to.equal(undefined);
+    });
+
+    it('maps sensors and never the Matter pairing secrets', () => {
+        const env = defsByKey(ID.environment);
+        expect(env.currentTemperature).to.deep.include({ role: 'value.temperature', unit: '°C' });
+        expect(env.currentRH).to.deep.include({ role: 'value.humidity', unit: '%' });
+        expect(env.currentCO2).to.deep.include({ role: 'value.co2', unit: 'ppm' });
+        expect(env.vocIndex).to.deep.include({ role: 'value' });
+        expect(env.setupCode).to.equal(undefined);
+        expect(env.qrCode).to.equal(undefined);
+        expect(defsByKey(ID.motion).isDetected).to.deep.include({ role: 'sensor.motion' });
+        expect(defsByKey(ID.motion).isOn).to.equal(undefined);
+        expect(defsByKey(ID.occupancy).isDetected).to.deep.include({ role: 'sensor.motion' });
+        expect(defsByKey(ID.openClose).isOpen).to.deep.include({ role: 'sensor.window' });
+        expect(defsByKey(ID.water).waterLeakDetected).to.deep.include({ role: 'sensor.alarm.flood' });
+        expect(defsByKey(ID.lightSensor).illuminance).to.deep.include({ role: 'value.brightness', unit: 'lx' });
+        expect(defsByKey(ID.electrical).currentActivePower).to.deep.include({ role: 'value.power' });
+    });
+
+    it('gives controllers battery and lastPress, the repeater only reachability', () => {
+        const ctl = defsByKey(ID.controller);
+        expect(Object.keys(ctl)).to.deep.equal(['isReachable', 'batteryPercentage', 'lastPress']);
+        expect(ctl.lastPress).to.deep.include({ type: 'string', role: 'text', write: false });
+        expect(CONTROLLER_TYPES).to.include('shortcutController');
+        expect(Object.keys(defsByKey(ID.repeater))).to.deep.equal(['isReachable']);
+        expect(Object.keys(defsByKey(ID.hub))).to.deep.equal(['isReachable']);
+    });
+
+    it('sets no undefined keys in common (they break the object check after JSON)', () => {
+        for (const d of parseHome(HOME).devices) {
+            for (const def of stateDefs(d)) {
+                for (const [k, v] of Object.entries(def.common)) {
+                    expect(v, `${d.id}.${def.key}.${k}`).to.not.equal(undefined);
+                }
+            }
+        }
+    });
+});
+
+describe('stateValues', () => {
+    it('converts hub values to state values', () => {
+        const light = device(ID.light);
+        const values = stateValues(light.deviceType, light.attributes);
+        expect(Object.fromEntries(values)).to.deep.equal({
+            isOn: true,
+            lightLevel: 80,
+            colorTemperature: 2710,
+            colorHue: 30,
+            colorSaturation: 50,
+        });
+    });
+
+    it('inverts blind levels and codes the fan mode', () => {
+        const blinds = device(ID.blinds);
+        const values = stateValues(blinds.deviceType, blinds.attributes);
+        expect(values.get('blindsTargetLevel')).to.equal(85);
+        expect(values.get('blindsCurrentLevel')).to.equal(10);
+        expect(values.get('blindsState')).to.equal('down');
+        expect(stateValues('airPurifier', { fanMode: 'high' }).get('fanMode')).to.equal(4);
+    });
+
+    it('drops values of the wrong type or unknown codes', () => {
+        const values = stateValues('light', {
+            isOn: 'yes',
+            lightLevel: Number.NaN,
+            colorHue: Infinity,
+            colorSaturation: '0.5',
+            colorTemperature: null,
+        });
+        expect(values.size).to.equal(0);
+        expect(stateValues('airPurifier', { fanMode: 'turbo' }).size).to.equal(0);
+        expect(stateValues('airPurifier', { fanMode: 3 }).size).to.equal(0);
+    });
+
+    it('converts only the attributes it is given (partial events)', () => {
+        expect(Object.fromEntries(stateValues('outlet', { currentActivePower: 7 }))).to.deep.equal({
+            currentActivePower: 7,
+        });
+    });
+
+    it('ignores attributes of other device types and unknown attributes', () => {
+        expect(stateValues('motionSensor', { isOn: true, lightLevel: 3, foo: 1 }).size).to.equal(0);
+    });
+});
+
+describe('infoValues', () => {
+    it('collects model, firmware, room, lastSeen, OTA status and uses null for missing', () => {
+        expect(infoValues(device(ID.light))).to.deep.equal({
+            model: 'TRADFRI bulb E27 CWS 806lm',
+            firmwareVersion: '2.3.093',
+            room: 'Kitchen',
+            lastSeen: '2026-12-08T08:42:15.000Z',
+            otaStatus: 'upToDate',
+        });
+        expect(infoValues(device(ID.motion))).to.deep.include({ room: null, otaStatus: null });
     });
 });
