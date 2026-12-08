@@ -1,0 +1,430 @@
+{
+    "hub": {
+        "id": "f1e2d3c4-0000-4000-8000-00000000000a_1",
+        "relationId": "f1e2d3c4-0000-4000-8000-00000000000a",
+        "type": "gateway",
+        "deviceType": "gateway",
+        "createdAt": "2024-01-01T10:00:00.000Z",
+        "isReachable": true,
+        "lastSeen": "2026-12-08T09:00:00.000Z",
+        "attributes": {
+            "customName": "Our home hub",
+            "model": "DIRIGERA Hub for smart products",
+            "manufacturer": "IKEA of Sweden",
+            "firmwareVersion": "2.975.4",
+            "hardwareVersion": "P2.5",
+            "serialNumber": "HUBSERIAL123",
+            "otaStatus": "upToDate",
+            "timezone": "Europe/Berlin",
+            "countryCode": "DE",
+            "coordinates": { "latitude": 52.123456, "longitude": 13.654321, "accuracy": -1 },
+            "nextSunSet": "2026-12-08T15:52:00.000Z",
+            "nextSunRise": "2026-12-09T07:10:00.000Z",
+            "isOn": false
+        },
+        "capabilities": { "canSend": [], "canReceive": ["customName"] },
+        "deviceSet": [],
+        "remoteLinks": []
+    },
+    "devices": [
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000001_1",
+            "type": "light",
+            "deviceType": "light",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:42:15.000Z",
+            "attributes": {
+                "customName": "Kitchen lamp",
+                "model": "TRADFRI bulb E27 CWS 806lm",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "2.3.093",
+                "hardwareVersion": "2",
+                "serialNumber": "ABC123",
+                "isOn": true,
+                "startupOnOff": "startPrevious",
+                "lightLevel": 80,
+                "colorTemperature": 2710,
+                "colorTemperatureMin": 4000,
+                "colorTemperatureMax": 2202,
+                "colorHue": 30,
+                "colorSaturation": 0.5,
+                "colorMode": "temperature",
+                "identifyStarted": "2000-01-01T00:00:00.000Z",
+                "identifyPeriod": 0,
+                "permittingJoin": false,
+                "otaStatus": "upToDate",
+                "otaState": "readyToCheck",
+                "otaProgress": 0,
+                "otaPolicy": "autoUpdate",
+                "otaScheduleStart": "00:00",
+                "otaScheduleEnd": "00:00"
+            },
+            "capabilities": {
+                "canSend": [],
+                "canReceive": ["customName", "isOn", "lightLevel", "colorTemperature", "colorHue", "colorSaturation"]
+            },
+            "room": { "id": "room-a", "name": "Kitchen", "color": "ikea_yellow_no_24", "icon": "rooms_kitchen" },
+            "deviceSet": [{ "id": "set-1", "name": "Living room lamps", "icon": "lighting_floor_lamp" }],
+            "remoteLinks": ["0b1e8c3a-1111-4c1d-9e2f-00000000000c_1"],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000002_1",
+            "type": "outlet",
+            "deviceType": "outlet",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:40:00.000Z",
+            "attributes": {
+                "customName": "Coffee machine",
+                "model": "INSPELNING Smart plug",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "2.4.45",
+                "hardwareVersion": "1",
+                "serialNumber": "OUT456",
+                "isOn": true,
+                "startupOnOff": "startPrevious",
+                "lightLevel": 100,
+                "currentActivePower": 3.5,
+                "currentVoltage": 231.2,
+                "currentAmps": 0.02,
+                "totalEnergyConsumed": 12.345,
+                "energyConsumedAtLastReset": 0,
+                "timeOfLastEnergyReset": "2024-01-07T20:07:19.000Z",
+                "childLock": false,
+                "statusLight": true,
+                "otaStatus": "upToDate"
+            },
+            "capabilities": {
+                "canSend": [],
+                "canReceive": ["customName", "isOn", "lightLevel", "childLock", "statusLight"]
+            },
+            "room": { "id": "room-a", "name": "Kitchen", "color": "ikea_yellow_no_24", "icon": "rooms_kitchen" },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000003_1",
+            "type": "blinds",
+            "deviceType": "blinds",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:30:00.000Z",
+            "attributes": {
+                "customName": "Bedroom blind",
+                "model": "FYRTUR block-out roller blind",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "24",
+                "hardwareVersion": "1",
+                "serialNumber": "BLI789",
+                "batteryPercentage": 87,
+                "blindsTargetLevel": 15,
+                "blindsCurrentLevel": 90,
+                "blindsState": "down"
+            },
+            "capabilities": {
+                "canSend": [],
+                "canReceive": ["customName", "blindsCurrentLevel", "blindsTargetLevel", "blindsState"]
+            },
+            "room": { "id": "room-b", "name": "Bedroom", "color": "ikea_blue_no_58", "icon": "rooms_bed" },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000004_1",
+            "type": "airPurifier",
+            "deviceType": "airPurifier",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:55:00.000Z",
+            "attributes": {
+                "customName": "Air purifier",
+                "model": "STARKVIND Air purifier",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.1.001",
+                "hardwareVersion": "1",
+                "serialNumber": "AIR000",
+                "fanMode": "auto",
+                "fanModeSequence": "lowMediumHighAuto",
+                "motorState": 10,
+                "motorRuntime": 5000,
+                "filterElapsedTime": 1200,
+                "filterAlarmStatus": false,
+                "filterLifetime": 259200,
+                "childLock": false,
+                "statusLight": true,
+                "currentPM25": 4
+            },
+            "capabilities": {
+                "canSend": [],
+                "canReceive": ["customName", "fanMode", "childLock", "statusLight"]
+            },
+            "room": { "id": "room-b", "name": "Bedroom", "color": "ikea_blue_no_58", "icon": "rooms_bed" },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000005_1",
+            "type": "sensor",
+            "deviceType": "environmentSensor",
+            "createdAt": "2026-03-01T12:00:00.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:58:00.000Z",
+            "attributes": {
+                "customName": "Air quality office",
+                "model": "ALPSTUGA air quality monitor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.12",
+                "hardwareVersion": "1",
+                "serialNumber": "ENV111",
+                "setupCode": "34970112332",
+                "qrCode": "MT:Y.K9042C00KA0648G00",
+                "currentTemperature": 21.5,
+                "currentRH": 45,
+                "currentCO2": 612,
+                "currentPM25": 3,
+                "vocIndex": 100,
+                "otaStatus": "upToDate"
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "room": { "id": "room-b", "name": "Bedroom", "color": "ikea_blue_no_58", "icon": "rooms_bed" },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000006_1",
+            "type": "sensor",
+            "deviceType": "motionSensor",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:20:00.000Z",
+            "attributes": {
+                "customName": "Hall motion",
+                "model": "TRADFRI motion sensor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "24.4.5",
+                "hardwareVersion": "1",
+                "serialNumber": "MOT222",
+                "batteryPercentage": 64,
+                "isOn": true,
+                "isDetected": false,
+                "sensorConfig": { "scheduleOn": false, "onDuration": 120 }
+            },
+            "capabilities": { "canSend": ["isOn", "lightLevel"], "canReceive": ["customName", "isOn"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000007_1",
+            "type": "sensor",
+            "deviceType": "openCloseSensor",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:21:00.000Z",
+            "attributes": {
+                "customName": "Front door",
+                "model": "PARASOLL Door/Window Sensor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.19",
+                "hardwareVersion": "1",
+                "serialNumber": "OPN333",
+                "isOpen": true,
+                "batteryPercentage": 100
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000008_1",
+            "type": "sensor",
+            "deviceType": "waterSensor",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": false,
+            "lastSeen": "2026-12-01T08:00:00.000Z",
+            "attributes": {
+                "customName": "Washing machine leak",
+                "model": "BADRING Water Leakage Sensor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.7",
+                "hardwareVersion": "1",
+                "serialNumber": "WAT444",
+                "batteryPercentage": 55,
+                "waterLeakDetected": false,
+                "otaStatus": "upToDate"
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-000000000009_1",
+            "type": "unknown",
+            "deviceType": "lightSensor",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:22:00.000Z",
+            "attributes": {
+                "customName": "Hall brightness",
+                "model": "VALLHORN Wireless Motion Sensor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.64",
+                "hardwareVersion": "1",
+                "serialNumber": "LUX555",
+                "illuminance": 320
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-00000000000a_1",
+            "type": "sensor",
+            "deviceType": "occupancySensor",
+            "createdAt": "2026-03-01T12:00:00.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:59:00.000Z",
+            "attributes": {
+                "customName": "Office presence",
+                "model": "MYGGSPRAY wireless motion sensor",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.3",
+                "hardwareVersion": "1",
+                "serialNumber": "OCC666",
+                "batteryPercentage": 90,
+                "isDetected": true,
+                "sensorConfig": { "scheduleOn": false, "onDuration": 60 }
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-00000000000b_1",
+            "type": "sensor",
+            "deviceType": "electricalSensor",
+            "createdAt": "2026-11-01T12:00:00.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:59:30.000Z",
+            "attributes": {
+                "customName": "Washing machine power",
+                "model": "GRILLPLATS plug with energy monitoring",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.1",
+                "hardwareVersion": "1",
+                "serialNumber": "ELE777",
+                "currentActivePower": 120.5,
+                "currentVoltage": 229.8,
+                "currentAmps": 0.52,
+                "totalEnergyConsumed": 3.2
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-00000000000c_1",
+            "type": "controller",
+            "deviceType": "shortcutController",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T07:00:00.000Z",
+            "attributes": {
+                "customName": "Shortcut button",
+                "model": "SOMRIG shortcut button",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "1.0.21",
+                "hardwareVersion": "1",
+                "serialNumber": "CTL888",
+                "isOn": false,
+                "lightLevel": 1,
+                "batteryPercentage": 75
+            },
+            "capabilities": { "canSend": ["singlePress", "longPress", "doublePress"], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-00000000000d_1",
+            "type": "repeater",
+            "deviceType": "repeater",
+            "createdAt": "2024-01-07T20:07:19.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:00:00.000Z",
+            "attributes": {
+                "customName": "Hall repeater",
+                "model": "TRADFRI Signal Repeater",
+                "manufacturer": "IKEA of Sweden",
+                "firmwareVersion": "2.3.086",
+                "hardwareVersion": "1",
+                "serialNumber": "REP999"
+            },
+            "capabilities": { "canSend": [], "canReceive": ["customName"] },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
+        }
+    ],
+    "users": [
+        {
+            "uid": "user-1",
+            "name": "Alice Example",
+            "audience": "homesmart.local",
+            "email": "alice@example.org",
+            "createdTimestamp": "2024-01-01T10:00:00.000Z",
+            "verifiedUid": "user-1",
+            "role": "host",
+            "remoteUser": 0
+        }
+    ],
+    "user": {
+        "uid": "user-1",
+        "name": "Alice Example",
+        "audience": "homesmart.local",
+        "email": "alice@example.org",
+        "createdTimestamp": "2024-01-01T10:00:00.000Z",
+        "verifiedUid": "user-1",
+        "role": "host",
+        "remoteUser": 0
+    },
+    "scenes": [
+        {
+            "id": "scene-0001",
+            "info": { "name": "Movie night", "icon": "scenes_clapper" },
+            "type": "userScene",
+            "triggers": [{ "id": "trig-1", "type": "app", "disabled": false }],
+            "actions": [
+                {
+                    "id": "0b1e8c3a-1111-4c1d-9e2f-000000000001_1",
+                    "type": "device",
+                    "deviceId": "0b1e8c3a-1111-4c1d-9e2f-000000000001_1",
+                    "enabled": true,
+                    "attributes": { "isOn": true, "lightLevel": 20 }
+                }
+            ],
+            "commands": []
+        }
+    ],
+    "rooms": [
+        { "id": "room-a", "name": "Kitchen", "color": "ikea_yellow_no_24", "icon": "rooms_kitchen" },
+        { "id": "room-b", "name": "Bedroom", "color": "ikea_blue_no_58", "icon": "rooms_bed" }
+    ],
+    "deviceSets": [{ "id": "set-1", "name": "Living room lamps", "icon": "lighting_floor_lamp" }],
+    "music": {
+        "playlists": [{ "id": "p1", "title": "Morning mix", "playItems": [{ "title": "Song", "artist": "Artist" }] }],
+        "favorites": [],
+        "authorized": false
+    }
+}
