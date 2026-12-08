@@ -5,6 +5,82 @@
         "host": {
             "type": "text",
             "label": "Hub IP address",
+            "help": "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50",
+            "validator": "return /^(?:(?:25[0-5]|2[0-4]d|1dd|[1-9]?d)(?:.(?:25[0-5]|2[0-4]d|1dd|[1-9]?d)){3}|[[0-9A-Fa-f:]+]|(?=.{1,253}$)(?![d.]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)$/.test((data.host || '').trim())",
+            "validatorNoSaveOnError": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "discover": {
+            "type": "sendTo",
+            "command": "discover",
+            "label": "Find hub",
+            "variant": "outlined",
+            "useNative": true,
+            "timeout": 15000,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "pairHint": {
+            "type": "staticText",
+            "text": "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.",
+            "newLine": true,
+            "xs": 12
+        },
+        "pair": {
+            "type": "sendTo",
+            "command": "pair",
+            "label": "Pair with hub",
+            "jsonData": "{\"host\": \"${data.host}\"}",
+            "useNative": true,
+            "disabled": "!data.host",
+            "timeout": 75000,
+            "newLine": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "paired": {
+            "type": "staticText",
+            "text": "Paired",
+            "hidden": "!data.token",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "notPaired": {
+            "type": "staticText",
+            "text": "Not paired yet",
+            "hidden": "!!data.token",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "diagnosticsHint": {
+            "type": "staticText",
+            "text": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.",
+            "newLine": true,
+            "xs": 12
+        },
+        "diagnostics": {
+            "type": "sendTo",
+            "command": "diagnostics",
+            "label": "Create diagnostics file",
+            "variant": "outlined",
+            "timeout": 20000,
+            "newLine": true,
             "xs": 12,
             "sm": 12,
             "md": 6,

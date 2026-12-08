@@ -1,8 +1,10 @@
 import * as utils from '@iobroker/adapter-core';
 
+import { sanitizeHome } from './lib/diagnostics';
 import {
     BACKOFF_MIN_MS,
     CommandQueue,
+    discoverHub,
     httpStatus,
     isAlive,
     isAuthError,
@@ -18,6 +20,7 @@ import {
     applyChange,
     displayName,
     infoValues,
+    isRecord,
     objectId,
     parseEvent,
     parseHome,
@@ -34,6 +37,35 @@ const DEADLINE_MS = 10_000;
 const ALIVE_WINDOW_MS = 75_000;
 const ALIVE_CHECK_MS = 15_000;
 const RELOAD_DEBOUNCE_MS = 2_000;
+const DISCOVERY_MS = 10_000;
+/** The library retries the token request for 60 s; give it a little more. */
+const PAIR_DEADLINE_MS = 70_000;
+
+type Lang = 'en' | 'de';
+const TEXTS = {
+    found: {
+        en: 'Hub found at {0}. Now press "Pair with hub".',
+        de: 'Hub gefunden unter {0}. Jetzt „Mit Hub koppeln“ drücken.',
+    },
+    notFound: {
+        en: 'No hub found. Enter its IP address by hand (your router lists it).',
+        de: 'Kein Hub gefunden. IP-Adresse von Hand eintragen (der Router zeigt sie an).',
+    },
+    badHost: {
+        en: 'Enter a valid IP address or host name first.',
+        de: 'Zuerst eine gültige IP-Adresse oder einen Hostnamen eintragen.',
+    },
+    paired: { en: 'Paired. Save the settings to connect.', de: 'Gekoppelt. Einstellungen speichern, um zu verbinden.' },
+    pairFailed: {
+        en: 'Pairing failed: {0}. Press the action button on the underside of the hub within 60 seconds after pressing "Pair with hub".',
+        de: 'Kopplung fehlgeschlagen: {0}. Nach „Mit Hub koppeln“ innerhalb von 60 Sekunden die Taste an der Unterseite des Hubs drücken.',
+    },
+    notConnected: { en: 'Not connected to the hub.', de: 'Keine Verbindung zum Hub.' },
+    diagWritten: {
+        en: 'Written: Files → {0} → diagnostics.json. Download it there and attach it to a GitHub issue. Look through it before posting.',
+        de: 'Geschrieben: Dateien → {0} → diagnostics.json. Dort herunterladen und an ein GitHub-Issue anhängen. Vor dem Posten bitte durchsehen.',
+    },
+} satisfies Record<string, Record<Lang, string>>;
 
 function errText(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
@@ -60,6 +92,7 @@ class Dirigera extends utils.Adapter {
     private reloadTimer: ioBroker.Timeout | undefined;
     private aliveTimer: ioBroker.Interval | undefined;
     private stopping = false;
+    private lang: Lang = 'en';
     /** Set when the hub rejected the token; nothing reconnects until the next start. */
     private halted = false;
     private readonly timers: Timers = {
@@ -71,10 +104,17 @@ class Dirigera extends utils.Adapter {
         super({ ...options, name: 'dirigera' });
         this.on('ready', this.onReady.bind(this));
         this.on('unload', this.onUnload.bind(this));
+        this.on('message', this.onMessage.bind(this));
     }
 
     private async onReady(): Promise<void> {
         await this.setStateAsync('info.connection', false, true);
+        try {
+            const systemConfig = await this.getForeignObjectAsync('system.config');
+            this.lang = systemConfig?.common?.language === 'de' ? 'de' : 'en';
+        } catch (error) {
+            this.log.warn(`Cannot read the system language: ${errText(error)}. Admin messages are in English.`);
+        }
         const host = parseHost(this.config.host);
         const token = typeof this.config.token === 'string' ? this.config.token.trim() : '';
         if (!host || !token) {
@@ -115,6 +155,70 @@ class Dirigera extends utils.Adapter {
             await this.setConnected(true);
         } catch (error) {
             await this.handleFailure(error);
+        }
+    }
+
+    private text(key: keyof typeof TEXTS, ...args: string[]): string {
+        return args.reduce((out, arg, index) => out.replace(`{${index}}`, arg), TEXTS[key][this.lang]);
+    }
+
+    private onMessage(obj: ioBroker.Message): void {
+        if (!obj?.callback || typeof obj.command !== 'string') {
+            return;
+        }
+        const reply = (answer: Record<string, unknown>): void => {
+            if (!this.stopping) {
+                this.sendTo(obj.from, obj.command, answer, obj.callback);
+            }
+        };
+        this.answer(obj.command, isRecord(obj.message) ? obj.message : {})
+            .then(reply)
+            .catch(error => reply({ error: errText(error) }));
+    }
+
+    // The pairing token only goes back to the admin page in the answer; it is never logged.
+    private async answer(command: string, message: Record<string, unknown>): Promise<Record<string, unknown>> {
+        switch (command) {
+            case 'discover': {
+                try {
+                    const host = await discoverHub(DISCOVERY_MS, this.timers);
+                    return { native: { host }, result: this.text('found', host) };
+                } catch {
+                    return { error: this.text('notFound') };
+                }
+            }
+            case 'pair': {
+                const host = parseHost(message.host);
+                if (!host) {
+                    return { error: this.text('badHost') };
+                }
+                try {
+                    const client = await loadClient(host);
+                    const token = await withDeadline(client.authenticate(), PAIR_DEADLINE_MS, 'Pairing', this.timers);
+                    return { native: { token }, result: this.text('paired') };
+                } catch (error) {
+                    return { error: this.text('pairFailed', errText(error)) };
+                }
+            }
+            case 'diagnostics': {
+                if (!this.client || !this.hubUp) {
+                    return { error: this.text('notConnected') };
+                }
+                const raw = await withDeadline(this.client.home(), DEADLINE_MS, 'Reading the hub', this.timers);
+                await this.setForeignObjectNotExistsAsync(this.namespace, {
+                    type: 'meta',
+                    common: { name: 'DIRIGERA files', type: 'meta.user' },
+                    native: {},
+                });
+                await this.writeFileAsync(
+                    this.namespace,
+                    'diagnostics.json',
+                    JSON.stringify(sanitizeHome(raw), null, 2),
+                );
+                return { result: this.text('diagWritten', this.namespace) };
+            }
+            default:
+                return { error: `Unknown command ${command}` };
         }
     }
 

@@ -114,5 +114,44 @@ tests.integration(path.join(__dirname, '..'), {
                 fs.writeFileSync(DUMP, JSON.stringify(dump, null, 2));
             });
         });
+
+        suite('admin commands', getHarness => {
+            let hub;
+            before(async () => {
+                hub = await startMockHub(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8')), TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('pairs, writes a sanitized diagnostics file and refuses a bad host', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('dirigera', {
+                    native: { host: '127.0.0.1', token: TOKEN },
+                });
+                await harness.startAdapterAndWait();
+                await waitFor(
+                    () => call(harness.states.getState.bind(harness.states), 'dirigera.0.info.connection'),
+                    s => s && s.val === true,
+                    20_000,
+                );
+                const sendTo = (command, message) => new Promise(resolve => harness.sendTo('dirigera.0', command, message, resolve));
+
+                const paired = await sendTo('pair', { host: '127.0.0.1' });
+                expect(paired.native).to.deep.equal({ token: 'paired-token' });
+                expect(paired.result).to.be.a('string');
+
+                expect((await sendTo('pair', { host: 'http://bad' })).error).to.be.a('string');
+
+                const diag = await sendTo('diagnostics', {});
+                expect(diag.result).to.include('diagnostics.json');
+                const file = await call(harness.objects.readFile.bind(harness.objects), 'dirigera.0', 'diagnostics.json');
+                const text = String(file && file.file !== undefined ? file.file : file);
+                expect(text).to.include('light-1');
+                expect(text).to.not.include('Kitchen lamp');
+                expect(text).to.not.include('34970112332');
+            });
+        });
     },
 });

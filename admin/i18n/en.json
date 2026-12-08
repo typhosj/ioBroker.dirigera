@@ -1,3 +1,11 @@
 {
-    "Hub IP address": "Hub IP address"
+    "Hub IP address": "Hub IP address",
+    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50",
+    "Find hub": "Find hub",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.",
+    "Pair with hub": "Pair with hub",
+    "Paired": "Paired",
+    "Not paired yet": "Not paired yet",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.",
+    "Create diagnostics file": "Create diagnostics file"
 }

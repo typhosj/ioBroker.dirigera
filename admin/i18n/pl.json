@@ -1,3 +1,11 @@
 {
-    "Hub IP address": "Hub IP address"
+    "Create diagnostics file": "Utwórz plik diagnostyczny",
+    "Find hub": "Znajdź centrum",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "W przypadku raportów o błędach: tworzy kopię danych centrum z zastąpionymi nazwami i usuniętymi kodami parowania, numerami seryjnymi i danymi użytkownika. Przejrzyj plik zanim go opublikujesz.",
+    "Hub IP address": "Adres IP koncentratora",
+    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Adres IPv4 lub nazwa hosta koncentratora DIRIGERA, na przykład 192.168.1.50",
+    "Not paired yet": "Jeszcze nie sparowane",
+    "Pair with hub": "Sparuj z koncentratorem",
+    "Paired": "Sparowane",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Naciśnij „Sparuj z koncentratorem”, a następnie w ciągu 60 sekund naciśnij przycisk akcji na spodzie koncentratora. Zapisz ustawienia później."
 }

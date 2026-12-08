@@ -1,3 +1,11 @@
 {
-    "Hub IP address": "Hub IP address"
+    "Create diagnostics file": "Créer un fichier de diagnostic",
+    "Find hub": "Trouver un hub",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Pour les rapports de bogues : crée une copie des données du hub avec les noms remplacés et les codes d'appariement, les numéros de série et les données utilisateur supprimés. Parcourez le fichier avant de le publier.",
+    "Hub IP address": "Adresse IP du hub",
+    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Adresse IPv4 ou nom d'hôte du hub DIRIGERA, par exemple 192.168.1.50",
+    "Not paired yet": "Pas encore couplé",
+    "Pair with hub": "Associer avec le hub",
+    "Paired": "Jumelé",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Appuyez sur « Associer avec le hub », puis appuyez sur le bouton d'action situé sous le hub dans les 60 secondes. Enregistrez ensuite les paramètres."
 }

@@ -1,3 +1,11 @@
 {
-    "Hub IP address": "Hub IP address"
+    "Create diagnostics file": "创建诊断文件",
+    "Find hub": "寻找枢纽",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "对于错误报告：创建集线器数据的副本，其中替换了名称并删除了配对代码、序列号和用户数据。在发布文件之前先仔细阅读该文件。",
+    "Hub IP address": "集线器 IP 地址",
+    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "DIRIGERA 集线器的 IPv4 地址或主机名，例如 192.168.1.50",
+    "Not paired yet": "尚未配对",
+    "Pair with hub": "与集线器配对",
+    "Paired": "配对",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "按“与集线器配对”，然后在 60 秒内按下集线器底部的操作按钮。之后保存设置。"
 }
