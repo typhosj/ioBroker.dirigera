@@ -21,6 +21,8 @@ require.cache[mdnsPath] = {
     loaded: true,
     exports: () => server,
 } as unknown as NodeJS.Module;
+// A copy of ./hub loaded by an earlier test file still holds the real mdns-server.
+delete require.cache[require.resolve('./hub')];
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { discoverHub } = require('./hub') as typeof HubModule;
 
