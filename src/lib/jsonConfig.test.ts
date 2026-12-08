@@ -36,3 +36,22 @@ describe('jsonConfig host validator', () => {
         }
     });
 });
+
+describe('jsonConfig layout', () => {
+    const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../admin/jsonConfig.json'), 'utf8'));
+
+    // RepoChecker E5507: every item needs a width for each screen size.
+    it('gives every item a width from 1 to 12 for xs, sm, md, lg and xl', () => {
+        const items = Object.entries(config.items as Record<string, Record<string, unknown>>);
+        expect(items).to.not.be.empty;
+        for (const [name, item] of items) {
+            for (const size of ['xs', 'sm', 'md', 'lg', 'xl']) {
+                const width = item[size];
+                expect(
+                    Number.isInteger(width) && (width as number) >= 1 && (width as number) <= 12,
+                    `${name}.${size} = ${JSON.stringify(width)}`,
+                ).to.equal(true);
+            }
+        }
+    });
+});

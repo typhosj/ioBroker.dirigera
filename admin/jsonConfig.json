@@ -31,7 +31,11 @@
             "type": "staticText",
             "text": "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.",
             "newLine": true,
-            "xs": 12
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         },
         "pair": {
             "type": "sendTo",
@@ -72,7 +76,11 @@
             "type": "staticText",
             "text": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.",
             "newLine": true,
-            "xs": 12
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         },
         "diagnostics": {
             "type": "sendTo",
