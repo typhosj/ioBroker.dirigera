@@ -151,6 +151,15 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(text).to.include('light-1');
                 expect(text).to.not.include('Kitchen lamp');
                 expect(text).to.not.include('34970112332');
+
+                // Dump after all runtime writes, including the diagnostics meta object `dirigera.0`.
+                const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
+                const dump = {};
+                for (const row of list.rows) {
+                    dump[row.id] = row.value;
+                }
+                dump['dirigera.0'] = await call(harness.objects.getObject.bind(harness.objects), 'dirigera.0');
+                fs.writeFileSync(DUMP, JSON.stringify(dump, null, 2));
             });
         });
     },

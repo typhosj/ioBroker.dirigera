@@ -159,7 +159,7 @@ class Dirigera extends utils.Adapter {
     }
 
     private text(key: keyof typeof TEXTS, ...args: string[]): string {
-        return args.reduce((out, arg, index) => out.replace(`{${index}}`, arg), TEXTS[key][this.lang]);
+        return args.reduce((out, arg, index) => out.replace(`{${index}}`, () => arg), TEXTS[key][this.lang]);
     }
 
     private onMessage(obj: ioBroker.Message): void {
