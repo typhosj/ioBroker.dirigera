@@ -1,20 +1,20 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.0.1",
+        "version": "0.1.0",
         "news": {
-            "0.0.1": {
-                "en": "initial release",
-                "de": "Erstveröffentlichung",
-                "ru": "Начальная версия",
-                "pt": "lançamento inicial",
+            "0.1.0": {
+                "en": "Initial release",
+                "de": "Erste Version",
+                "ru": "Первоначальный релиз",
+                "pt": "Versão inicial",
                 "nl": "Eerste uitgave",
-                "fr": "Première version",
-                "it": "Versione iniziale",
+                "fr": "Première sortie",
+                "it": "Prima versione",
                 "es": "Versión inicial",
                 "pl": "Pierwsze wydanie",
-                "uk": "Початкова версія",
-                "zh-cn": "首次出版"
+                "uk": "Початковий випуск",
+                "zh-cn": "初始版本"
             }
         },
         "titleLang": {

@@ -70,7 +70,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.1.0 (2026-12-08)
 
 - (typhosj) Initial release
 
