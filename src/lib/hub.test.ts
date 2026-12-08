@@ -6,6 +6,7 @@ import {
     BACKOFF_MAX_MS,
     BACKOFF_MIN_MS,
     CommandQueue,
+    httpStatus,
     isAlive,
     ipFromMdnsResponse,
     isAuthError,
@@ -120,6 +121,27 @@ describe('isAuthError', () => {
     });
 });
 
+describe('httpStatus', () => {
+    it('reads the status code of an HTTP answer', () => {
+        expect(httpStatus({ response: { statusCode: 400 } })).to.equal(400);
+        expect(httpStatus({ response: { statusCode: 401 } })).to.equal(401);
+        expect(httpStatus({ response: { statusCode: 503 } })).to.equal(503);
+    });
+
+    it('is undefined without an HTTP answer', () => {
+        for (const error of [
+            { response: {} },
+            { response: { statusCode: '400' } },
+            new Error('ECONNREFUSED'),
+            null,
+            'x',
+            7,
+        ]) {
+            expect(httpStatus(error)).to.equal(undefined);
+        }
+    });
+});
+
 describe('isAlive', () => {
     it('needs a recent message and a successful REST call', () => {
         expect(isAlive(1000, true, 76_000, 75_000)).to.equal(true);
@@ -202,6 +224,36 @@ describe('CommandQueue', () => {
         queue.push('good', 'isOn', { isOn: true });
         await queue.idle();
         expect(sent).to.deep.equal(['good']);
+    });
+
+    it('has() is true while pending and while in flight, false once done or stopped', async () => {
+        const gate = deferred();
+        const queue = new CommandQueue(
+            () => gate.promise,
+            () => undefined,
+        );
+        queue.push('d1', 'a', { a: 1 });
+        queue.push('d1', 'b', { b: 1 });
+        expect(queue.has('d1', 'a')).to.equal(true); // in flight
+        expect(queue.has('d1', 'b')).to.equal(true); // pending
+        expect(queue.has('d1', 'c')).to.equal(false);
+        expect(queue.has('d2', 'a')).to.equal(false);
+        gate.resolve();
+        await queue.idle();
+        expect(queue.has('d1', 'a')).to.equal(false);
+        expect(queue.has('d1', 'b')).to.equal(false);
+        const blocked = deferred();
+        const stopping = new CommandQueue(
+            () => blocked.promise,
+            () => undefined,
+        );
+        stopping.push('d1', 'a', { a: 1 });
+        stopping.push('d1', 'b', { b: 1 });
+        stopping.stop();
+        expect(stopping.has('d1', 'b')).to.equal(false);
+        blocked.resolve();
+        await stopping.idle();
+        expect(stopping.has('d1', 'a')).to.equal(false);
     });
 
     it('drops everything after stop', async () => {

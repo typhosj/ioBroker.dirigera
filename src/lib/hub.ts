@@ -72,19 +72,29 @@ export function parseHost(raw: unknown): string | undefined {
 }
 
 /**
- * True for HTTP 401 and 403 errors thrown by got (`error.response.statusCode`).
+ * The HTTP status of an error thrown by got (`error.response.statusCode`), or undefined when the
+ * hub gave no HTTP answer (timeout, refused connection, socket error).
+ *
+ * @param error Error caught from a REST call.
+ */
+export function httpStatus(error: unknown): number | undefined {
+    if (typeof error !== 'object' || error === null || !('response' in error)) {
+        return undefined;
+    }
+    const response = error.response;
+    if (typeof response !== 'object' || response === null || !('statusCode' in response)) {
+        return undefined;
+    }
+    return typeof response.statusCode === 'number' ? response.statusCode : undefined;
+}
+
+/**
+ * True for HTTP 401 and 403 errors thrown by got.
  *
  * @param error Error caught from a REST call.
  */
 export function isAuthError(error: unknown): boolean {
-    if (typeof error !== 'object' || error === null || !('response' in error)) {
-        return false;
-    }
-    const response = error.response;
-    if (typeof response !== 'object' || response === null || !('statusCode' in response)) {
-        return false;
-    }
-    const status = response.statusCode;
+    const status = httpStatus(error);
     return status === 401 || status === 403;
 }
 
@@ -107,6 +117,7 @@ export function isAlive(lastMessageAt: number, restOk: boolean, now: number, win
 export class CommandQueue {
     private readonly pending = new Map<string, { id: string; attributes: Record<string, unknown> }>();
     private running: Promise<void> | undefined;
+    private inFlight: string | undefined;
     private stopped = false;
 
     /**
@@ -142,6 +153,17 @@ export class CommandQueue {
         this.running ??= this.run();
     }
 
+    /**
+     * True while a command for this device and key is queued or being sent.
+     *
+     * @param id Device ID.
+     * @param key Attribute key.
+     */
+    public has(id: string, key: string): boolean {
+        const slot = `${id}\u0000${key}`;
+        return !this.stopped && (this.pending.has(slot) || this.inFlight === slot);
+    }
+
     /** Drops all queued commands and refuses new ones. */
     public stop(): void {
         this.stopped = true;
@@ -164,6 +186,7 @@ export class CommandQueue {
             }
             const [slot, item] = next.value;
             this.pending.delete(slot);
+            this.inFlight = slot;
             try {
                 await this.send(item.id, item.attributes);
             } catch (error) {
@@ -174,6 +197,8 @@ export class CommandQueue {
                         // A throwing error callback must not wedge the queue: later commands still go out.
                     }
                 }
+            } finally {
+                this.inFlight = undefined;
             }
         }
     }
