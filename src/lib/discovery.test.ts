@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import { EventEmitter } from 'node:events';
 import * as sinon from 'sinon';
 
-import type { Timers } from './hub';
+import type * as HubModule from './hub';
 
 interface FakeServer extends EventEmitter {
     query: sinon.SinonSpy;
@@ -22,11 +22,11 @@ require.cache[mdnsPath] = {
     exports: () => server,
 } as unknown as NodeJS.Module;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { discoverHub } = require('./hub') as typeof import('./hub');
+const { discoverHub } = require('./hub') as typeof HubModule;
 
 describe('discoverHub', () => {
     let clock: sinon.SinonFakeTimers;
-    let timers: Timers;
+    let timers: HubModule.Timers;
     beforeEach(() => {
         clock = sinon.useFakeTimers();
         timers = { set: (fn, ms) => clock.setTimeout(fn, ms), clear: handle => clock.clearTimeout(handle as number) };

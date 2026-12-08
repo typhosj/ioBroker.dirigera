@@ -334,7 +334,9 @@ describe('toCommand', () => {
         }
         expect(wrongType.warning).to.include('lightLevel');
         expect(wrongBool.warning).to.include('isOn');
-        expect(toCommand(device(ID.light), 'lightLevel', 'abc').warning).to.equal('lightLevel needs a number, got "abc"');
+        expect(toCommand(device(ID.light), 'lightLevel', 'abc').warning).to.equal(
+            'lightLevel needs a number, got "abc"',
+        );
     });
 
     it('clamps numbers outside the range and warns', () => {

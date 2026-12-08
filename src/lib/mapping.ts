@@ -601,7 +601,11 @@ export function infoValues(device: HubDevice): Record<string, string | null> {
     };
 }
 
-/** The value for a warning text, cut at 50 characters: it comes from an untrusted state write. */
+/**
+ * The value for a warning text, cut at 50 characters: it comes from an untrusted state write.
+ *
+ * @param value Rejected state value.
+ */
 function shown(value: unknown): string {
     const text = JSON.stringify(value) ?? String(value);
     return text.length > 50 ? `${text.slice(0, 50)}…` : text;
