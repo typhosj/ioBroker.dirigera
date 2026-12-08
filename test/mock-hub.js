@@ -68,6 +68,14 @@ async function startMockHub(home, token) {
         }
         wss.handleUpgrade(req, socket, head, ws => {
             sockets.push(ws);
+            // The real hub answers the library's `ping` message with a `pong` event (DESIGN.md
+            // assumption 5); the adapter's liveness check depends on that answer.
+            ws.on('message', data => {
+                const message = JSON.parse(String(data));
+                if (message.type === 'ping') {
+                    emit({ type: 'pong', data: null });
+                }
+            });
             ws.on('close', () => (sockets = sockets.filter(s => s !== ws)));
         });
     });
