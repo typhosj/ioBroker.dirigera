@@ -2,7 +2,57 @@
 
 # ioBroker.dirigera
 
-Connects the [IKEA DIRIGERA hub](https://www.ikea.com/de/de/p/dirigera-steuergeraet-fuer-smarte-produkte-weiss-smart-50503414/) to ioBroker over its local API.
+Connects the [IKEA DIRIGERA hub](https://www.ikea.com/de/de/p/dirigera-steuergeraet-fuer-smarte-produkte-weiss-smart-50503414/)
+to ioBroker over its local API. Every device paired to the hub, Zigbee and Matter alike, its
+scenes and remote button presses appear as states. No cloud, no IKEA account, no Matter pairing.
+
+> This adapter is not made or endorsed by IKEA. The hub's local API is not documented by IKEA; a
+> hub firmware update could change it.
+
+## Requirements
+
+Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require()`), js-controller
+6.0.11 or newer, admin 7.6.20 or newer.
+
+## Setup
+
+1. Install the adapter and open the instance settings.
+2. Press **Find hub**, or enter the hub's IP address (your router lists it).
+3. Press **Pair with hub**, then press the action button on the underside of the hub within
+   60 seconds.
+4. Save. `info.connection` turns true and the devices appear under `dirigera.0.devices`.
+
+## States
+
+| State | Meaning |
+|---|---|
+| `devices.<id>.isReachable` | Device reachable by the hub |
+| `devices.<id>.info.*` | Model, firmware, room, last seen, firmware update status |
+| `devices.<id>.isOn`, `lightLevel`, `colorTemperature`, `colorHue`, `colorSaturation` | Lights (writable where the device accepts it) |
+| `devices.<id>.blindsTargetLevel` / `blindsCurrentLevel` | Blinds, 100 = open |
+| `devices.<id>.currentActivePower`, `currentVoltage`, `currentAmps`, `totalEnergyConsumed` | Outlets and energy sensors |
+| `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on |
+| `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors |
+| `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors |
+| `devices.<id>.batteryPercentage` | Battery |
+| `devices.<id>.lastPress` | Remote: `singlePress`, `doublePress`, `longPress` (written on every press) |
+| `scenes.<id>.trigger` | Write `true` to run the scene |
+
+A value you write is confirmed (`ack: true`) only when the hub reports it back.
+
+Devices removed from the hub are not deleted: `isReachable` turns false. Delete their objects by
+hand if they are gone for good.
+
+## Reporting problems
+
+The adapter was developed without a hub of its own, against recorded data. If a device is missing,
+shows wrong values or a command does nothing: press **Create diagnostics file** in the instance
+settings, download `diagnostics.json` under Admin → Files → `dirigera.0`, and attach it to a
+[GitHub issue](https://github.com/typhosj/ioBroker.dirigera/issues). The adapter replaces names and
+removes pairing codes, serial numbers and user data. Look through the file before you post it.
+
+Wanted in particular: whether blinds move in the right direction, whether energy values are in
+kWh, and which remotes report button presses.
 
 ## Changelog
 
