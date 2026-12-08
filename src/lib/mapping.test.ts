@@ -323,6 +323,20 @@ describe('toCommand', () => {
         expect(toCommand(device(ID.light), 'lightLevel', 100).ok).to.equal(true);
     });
 
+    it('bounds the rejected value in the warning', () => {
+        const long = 'x'.repeat(200);
+        const wrongType = toCommand(device(ID.light), 'lightLevel', long);
+        const wrongBool = toCommand(device(ID.light), 'isOn', long);
+        for (const result of [wrongType, wrongBool]) {
+            expect(result.ok).to.equal(false);
+            expect(result.warning!.length).to.be.lessThan(100);
+            expect(result.warning).to.include('…');
+        }
+        expect(wrongType.warning).to.include('lightLevel');
+        expect(wrongBool.warning).to.include('isOn');
+        expect(toCommand(device(ID.light), 'lightLevel', 'abc').warning).to.equal('lightLevel needs a number, got "abc"');
+    });
+
     it('clamps numbers outside the range and warns', () => {
         const low = toCommand(device(ID.light), 'lightLevel', 0);
         expect(low).to.deep.include({ ok: true, attributes: { lightLevel: 1 } });

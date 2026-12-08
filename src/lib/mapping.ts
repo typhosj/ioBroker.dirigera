@@ -601,6 +601,12 @@ export function infoValues(device: HubDevice): Record<string, string | null> {
     };
 }
 
+/** The value for a warning text, cut at 50 characters: it comes from an untrusted state write. */
+function shown(value: unknown): string {
+    const text = JSON.stringify(value) ?? String(value);
+    return text.length > 50 ? `${text.slice(0, 50)}…` : text;
+}
+
 /** Result of a state change: a hub command, or the reason it was refused. */
 export type Command =
     { ok: true; attributes: Attributes; unchanged: boolean; warning?: string } | { ok: false; warning: string };
@@ -619,13 +625,13 @@ export function toCommand(device: HubDevice, key: string, value: unknown): Comma
     }
     if (spec.type === 'number') {
         if (typeof value !== 'number' || !Number.isFinite(value)) {
-            return { ok: false, warning: `${key} needs a number, got ${JSON.stringify(value) ?? String(value)}` };
+            return { ok: false, warning: `${key} needs a number, got ${shown(value)}` };
         }
         if (spec.states !== undefined && (!Number.isInteger(value) || !(String(value) in spec.states))) {
             return { ok: false, warning: `${key} must be one of ${Object.keys(spec.states).join(', ')}` };
         }
     } else if (typeof value !== spec.type) {
-        return { ok: false, warning: `${key} needs a ${spec.type}, got ${JSON.stringify(value) ?? String(value)}` };
+        return { ok: false, warning: `${key} needs a ${spec.type}, got ${shown(value)}` };
     }
     let next = value as Scalar;
     let warning: string | undefined;
