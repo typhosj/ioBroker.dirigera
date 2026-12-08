@@ -22,7 +22,7 @@
     "url": "https://github.com/typhosj/ioBroker.dirigera.git"
   },
   "engines": {
-    "node": ">= 22"
+    "node": ">= 22.12"
   },
   "dependencies": {
     "@iobroker/adapter-core": "^3.4.3",

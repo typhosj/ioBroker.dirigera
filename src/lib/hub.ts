@@ -285,6 +285,7 @@ export interface Client {
  * @param token Access token; omitted before pairing.
  */
 export async function loadClient(host: string, token?: string): Promise<Client> {
+    // build-adapter (esbuild, CJS) turns this into require(); require() of the ESM-only library needs Node >= 22.12 (engines).
     const { createDirigeraClient } = await import('dirigera');
     const client = await createDirigeraClient({
         gatewayIP: host,
