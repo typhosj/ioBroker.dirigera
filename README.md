@@ -29,10 +29,14 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 | `devices.<id>.isReachable` | Device reachable by the hub |
 | `devices.<id>.info.*` | Model, firmware, room, last seen, firmware update status |
 | `devices.<id>.isOn`, `lightLevel`, `colorTemperature`, `colorHue`, `colorSaturation` | Lights (writable where the device accepts it) |
-| `devices.<id>.blindsTargetLevel` / `blindsCurrentLevel` | Blinds, 100 = open |
+| `devices.<id>.isOn` | Outlets: switch on and off (writable) |
+| `devices.<id>.blindsTargetLevel` / `blindsCurrentLevel` | Blinds, 100 = open (target writable) |
+| `devices.<id>.blindsState` | Blinds movement: `stopped`, `up`, `down` |
 | `devices.<id>.currentActivePower`, `currentVoltage`, `currentAmps`, `totalEnergyConsumed` | Outlets and energy sensors |
-| `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on |
-| `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors |
+| `devices.<id>.childLock`, `statusLight` | Outlets and air purifiers: button lock and status LED (writable) |
+| `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on (writable) |
+| `devices.<id>.filterAlarmStatus`, `filterElapsedTime`, `filterLifetime` | Air purifier filter: replace indicator, minutes used, minutes of lifetime |
+| `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors (`currentPM25` also on air purifiers) |
 | `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors |
 | `devices.<id>.batteryPercentage` | Battery |
 | `devices.<id>.lastPress` | Remote: `singlePress`, `doublePress`, `longPress` (written on every press) |
