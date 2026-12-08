@@ -35,16 +35,6 @@ async function waitFor(read, predicate, timeoutMs) {
     throw new Error(`condition not met, last value ${JSON.stringify(last)}`);
 }
 
-// js-controller decrypts `encryptedNative` fields on start. Values without the `$/aes-192-cbc:`
-// prefix are decrypted with the legacy XOR scheme, so this is enough to store a test token.
-function legacyEncrypt(secret, value) {
-    let result = '';
-    for (let i = 0; i < value.length; i++) {
-        result += String.fromCharCode(secret[i % secret.length].charCodeAt(0) ^ value.charCodeAt(i));
-    }
-    return result;
-}
-
 tests.integration(path.join(__dirname, '..'), {
     defineAdditionalTests({ suite }) {
         suite('works against a mock hub', getHarness => {
@@ -61,9 +51,8 @@ tests.integration(path.join(__dirname, '..'), {
             it('connects, creates objects, sends commands and receives events', async function () {
                 this.timeout(90_000);
                 const harness = getHarness();
-                const systemConfig = await call(harness.objects.getObject.bind(harness.objects), 'system.config');
                 await harness.changeAdapterConfig('dirigera', {
-                    native: { host: '127.0.0.1', token: legacyEncrypt(systemConfig.native.secret, TOKEN) },
+                    native: { host: '127.0.0.1', token: TOKEN },
                 });
                 await harness.startAdapterAndWait();
 

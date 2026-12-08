@@ -1,6 +1,71 @@
 import * as utils from '@iobroker/adapter-core';
 
+import {
+    BACKOFF_MIN_MS,
+    CommandQueue,
+    isAlive,
+    isAuthError,
+    loadClient,
+    nextBackoff,
+    parseHost,
+    withDeadline,
+    type Client,
+    type Timers,
+} from './lib/hub';
+import {
+    INFO_STATES,
+    applyChange,
+    displayName,
+    infoValues,
+    objectId,
+    parseEvent,
+    parseHome,
+    stateDefs,
+    stateValues,
+    toCommand,
+    type DeviceChange,
+    type HubDevice,
+    type HubHome,
+    type Scalar,
+} from './lib/mapping';
+
+const DEADLINE_MS = 10_000;
+const ALIVE_WINDOW_MS = 75_000;
+const ALIVE_CHECK_MS = 15_000;
+const RELOAD_DEBOUNCE_MS = 2_000;
+
+function errText(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
 class Dirigera extends utils.Adapter {
+    private client: Client | undefined;
+    private queue: CommandQueue | undefined;
+    /** Object ID → current device. */
+    private readonly devices = new Map<string, HubDevice>();
+    /** Raw hub ID → object ID. */
+    private readonly objectIds = new Map<string, string>();
+    /** Object ID → state keys whose objects exist. */
+    private readonly created = new Map<string, Set<string>>();
+    /** Scene object ID → raw scene ID. */
+    private readonly scenes = new Map<string, string>();
+    private hubHost = '';
+    private token = '';
+    private lastMessageAt = 0;
+    private restOk = false;
+    private hubUp = false;
+    private backoffMs: number | undefined;
+    private retryTimer: ioBroker.Timeout | undefined;
+    private reloadTimer: ioBroker.Timeout | undefined;
+    private aliveTimer: ioBroker.Interval | undefined;
+    private stopping = false;
+    /** Set when the hub rejected the token; nothing reconnects until the next start. */
+    private halted = false;
+    private readonly timers: Timers = {
+        set: (callback, ms) => this.setTimeout(callback, ms),
+        clear: handle => this.clearTimeout(handle as ioBroker.Timeout | undefined),
+    };
+
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({ ...options, name: 'dirigera' });
         this.on('ready', this.onReady.bind(this));
@@ -9,10 +74,341 @@ class Dirigera extends utils.Adapter {
 
     private async onReady(): Promise<void> {
         await this.setStateAsync('info.connection', false, true);
+        const host = parseHost(this.config.host);
+        const token = typeof this.config.token === 'string' ? this.config.token.trim() : '';
+        if (!host || !token) {
+            this.log.info(
+                'Not paired yet: open the instance settings, find or enter the hub IP and press "Pair with hub".',
+            );
+            return;
+        }
+        this.hubHost = host;
+        this.token = token;
+        this.on('stateChange', this.onStateChange.bind(this));
+        await this.subscribeStatesAsync('devices.*');
+        await this.subscribeStatesAsync('scenes.*');
+        this.aliveTimer = this.setInterval(() => void this.checkAlive(), ALIVE_CHECK_MS);
+        await this.connect();
+    }
+
+    private async connect(): Promise<void> {
+        if (this.stopping || this.halted) {
+            return;
+        }
+        try {
+            this.client ??= await loadClient(this.hubHost, this.token);
+            const client = this.client;
+            await this.sync(parseHome(await withDeadline(client.home(), DEADLINE_MS, 'Reading the hub', this.timers)));
+            this.restOk = true;
+            this.lastMessageAt = Date.now();
+            this.queue ??= new CommandQueue(
+                (id, attributes) =>
+                    withDeadline(client.setAttributes(id, attributes), DEADLINE_MS, 'Sending a command', this.timers),
+                (error, id) =>
+                    this.log.warn(`Command for device ${id} failed: ${errText(error)}. The state stays unconfirmed.`),
+            );
+            if (this.stopping) {
+                return; // unload began while the hub answered: attach no listener
+            }
+            client.listen(event => this.onHubEvent(event));
+            this.backoffMs = undefined;
+            await this.setConnected(true);
+        } catch (error) {
+            await this.handleFailure(error);
+        }
+    }
+
+    // Never rejects: it is the catch path of connect, reload and the alive check.
+    private async handleFailure(error: unknown): Promise<void> {
+        this.restOk = false;
+        try {
+            this.client?.stop();
+        } catch {
+            // socket already closed
+        }
+        await this.setConnected(false);
+        if (this.stopping || this.halted || this.retryTimer) {
+            return;
+        }
+        if (isAuthError(error)) {
+            this.halted = true;
+            this.log.error(
+                'The hub rejected the access token. Pair the hub again in the instance settings; the adapter does nothing until then.',
+            );
+            return;
+        }
+        this.backoffMs = nextBackoff(this.backoffMs);
+        const text = `Hub ${this.hubHost} not reachable: ${errText(error)}. Retrying in ${this.backoffMs / 1000} s.`;
+        if (this.backoffMs === BACKOFF_MIN_MS) {
+            this.log.error(text);
+        } else {
+            this.log.debug(text);
+        }
+        this.retryTimer = this.setTimeout(() => {
+            this.retryTimer = undefined;
+            void this.connect();
+        }, this.backoffMs);
+    }
+
+    private async setConnected(value: boolean): Promise<void> {
+        if (value && !this.hubUp) {
+            this.log.info(`Connected to the DIRIGERA hub at ${this.hubHost}.`);
+        }
+        this.hubUp = value;
+        try {
+            await this.setStateChangedAsync('info.connection', value, true);
+        } catch (error) {
+            this.log.debug(`Cannot write info.connection: ${errText(error)}`);
+        }
+    }
+
+    private async checkAlive(): Promise<void> {
+        if (this.hubUp && !isAlive(this.lastMessageAt, this.restOk, Date.now(), ALIVE_WINDOW_MS)) {
+            this.log.warn(`No message from the hub for ${ALIVE_WINDOW_MS / 1000} s. Reconnecting.`);
+            await this.handleFailure(new Error('hub silent'));
+        }
+    }
+
+    private async sync(home: HubHome): Promise<void> {
+        if (home.skipped > 0) {
+            this.log.debug(`Skipped ${home.skipped} malformed entries in the hub answer.`);
+        }
+        await this.setObjectNotExistsAsync('devices', { type: 'folder', common: { name: 'Devices' }, native: {} });
+        await this.setObjectNotExistsAsync('scenes', { type: 'folder', common: { name: 'Scenes' }, native: {} });
+        const present = new Set<string>();
+        for (const device of home.devices) {
+            const oid = objectId(device.id);
+            present.add(oid);
+            this.objectIds.set(device.id, oid);
+            this.devices.set(oid, device);
+            await this.ensureDevice(oid, device);
+            await this.writeDevice(oid, device, stateValues(device.deviceType, device.attributes));
+        }
+        for (const [oid, device] of this.devices) {
+            if (!present.has(oid) && device.isReachable) {
+                this.log.info(
+                    `Device "${displayName(device)}" is no longer on the hub. Its objects are kept; delete devices.${oid} by hand if it is gone for good.`,
+                );
+                this.devices.set(oid, { ...device, isReachable: false });
+                await this.setStateChangedAsync(`devices.${oid}.isReachable`, false, true);
+            }
+        }
+        for (const scene of home.scenes) {
+            const oid = objectId(scene.id);
+            const name = scene.name || oid;
+            this.scenes.set(oid, scene.id);
+            await this.setObjectNotExistsAsync(`scenes.${oid}`, {
+                type: 'channel',
+                common: { name },
+                native: { id: scene.id },
+            });
+            await this.updateName(`scenes.${oid}`, name);
+            await this.ensureState(`scenes.${oid}.trigger`, {
+                name: 'Trigger scene',
+                type: 'boolean',
+                role: 'button',
+                read: false,
+                write: true,
+            });
+        }
+    }
+
+    private async ensureDevice(oid: string, device: HubDevice): Promise<void> {
+        const base = `devices.${oid}`;
+        const name = displayName(device);
+        await this.setObjectNotExistsAsync(base, {
+            type: 'device',
+            common: { name, statusStates: { onlineId: `${this.namespace}.${base}.isReachable` } },
+            native: { id: device.id, deviceType: device.deviceType },
+        });
+        await this.updateName(base, name);
+        await this.setObjectNotExistsAsync(`${base}.info`, {
+            type: 'channel',
+            common: { name: 'Information' },
+            native: {},
+        });
+        for (const def of INFO_STATES) {
+            await this.ensureState(`${base}.info.${def.key}`, def.common);
+        }
+        const keys = this.created.get(oid) ?? new Set<string>();
+        for (const def of stateDefs(device)) {
+            await this.ensureState(`${base}.${def.key}`, def.common);
+            keys.add(def.key);
+        }
+        this.created.set(oid, keys);
+    }
+
+    // Creates a state object, or corrects type, role, write, unit, range and states; never the name.
+    private async ensureState(id: string, common: ioBroker.StateCommon): Promise<void> {
+        const existing = await this.getObjectAsync(id);
+        if (!existing) {
+            await this.setObjectNotExistsAsync(id, { type: 'state', common, native: {} });
+            return;
+        }
+        const old = existing.common as ioBroker.StateCommon;
+        const fields = ['type', 'role', 'write', 'unit', 'min', 'max', 'states'] as const;
+        const changed: Partial<ioBroker.StateCommon> = {};
+        for (const field of fields) {
+            if (JSON.stringify(old[field]) !== JSON.stringify(common[field]) && common[field] !== undefined) {
+                Object.assign(changed, { [field]: common[field] });
+            }
+        }
+        if (Object.keys(changed).length > 0) {
+            await this.extendObjectAsync(id, { common: changed });
+        }
+    }
+
+    private async updateName(id: string, name: string): Promise<void> {
+        const existing = await this.getObjectAsync(id);
+        if (existing && existing.common.name !== name) {
+            await this.extendObjectAsync(id, { common: { name } });
+        }
+    }
+
+    private async writeDevice(oid: string, device: HubDevice, values: Map<string, Scalar>): Promise<void> {
+        const base = `devices.${oid}`;
+        await this.setStateChangedAsync(`${base}.isReachable`, device.isReachable, true);
+        for (const [key, value] of Object.entries(infoValues(device))) {
+            await this.setStateChangedAsync(`${base}.info.${key}`, value, true);
+        }
+        for (const [key, value] of values) {
+            await this.setStateChangedAsync(`${base}.${key}`, value, true);
+        }
+    }
+
+    private onHubEvent(raw: unknown): void {
+        if (this.stopping) {
+            return;
+        }
+        this.lastMessageAt = Date.now();
+        const event = parseEvent(raw);
+        if (event.kind === 'reload') {
+            this.scheduleReload();
+        } else if (event.kind === 'device') {
+            this.applyDeviceChange(event.change).catch(error =>
+                this.log.warn(`Could not apply a hub event: ${errText(error)}`),
+            );
+        } else if (event.kind === 'press') {
+            const oid = this.objectIds.get(event.id);
+            if (oid && this.created.get(oid)?.has('lastPress')) {
+                this.setStateAsync(`devices.${oid}.lastPress`, event.pattern, true).catch(error =>
+                    this.log.warn(`Could not write a button press: ${errText(error)}`),
+                );
+            } else {
+                this.log.debug(`Button press from a device without lastPress: ${event.id}`);
+            }
+        }
+    }
+
+    private async applyDeviceChange(change: DeviceChange): Promise<void> {
+        const oid = this.objectIds.get(change.id);
+        const device = oid ? this.devices.get(oid) : undefined;
+        if (!oid || !device) {
+            this.scheduleReload();
+            return;
+        }
+        const next = applyChange(device, change);
+        this.devices.set(oid, next);
+        const known = this.created.get(oid);
+        if (next.customName !== device.customName || stateDefs(next).some(def => !known?.has(def.key))) {
+            await this.ensureDevice(oid, next);
+        }
+        await this.writeDevice(oid, next, stateValues(next.deviceType, change.attributes));
+    }
+
+    private scheduleReload(): void {
+        if (this.reloadTimer || this.stopping) {
+            return;
+        }
+        this.reloadTimer = this.setTimeout(() => {
+            this.reloadTimer = undefined;
+            void this.reload();
+        }, RELOAD_DEBOUNCE_MS);
+    }
+
+    private async reload(): Promise<void> {
+        const client = this.client;
+        if (!client || this.stopping || this.halted) {
+            return;
+        }
+        try {
+            await this.sync(parseHome(await withDeadline(client.home(), DEADLINE_MS, 'Reading the hub', this.timers)));
+            this.restOk = true;
+        } catch (error) {
+            await this.handleFailure(error);
+        }
+    }
+
+    private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
+        if (!state || state.ack || this.stopping) {
+            return;
+        }
+        this.handleCommand(id, state.val).catch(error => this.log.warn(`${id}: command failed: ${errText(error)}`));
+    }
+
+    private async handleCommand(fullId: string, value: ioBroker.StateValue): Promise<void> {
+        const parts = fullId.slice(this.namespace.length + 1).split('.');
+        if (parts.length !== 3) {
+            return;
+        }
+        const [area, oid, key] = parts;
+        if (area === 'scenes' && key === 'trigger') {
+            const raw = this.scenes.get(oid);
+            if (value !== true) {
+                return;
+            }
+            if (!raw || !this.client || !this.hubUp) {
+                this.log.warn(`${fullId}: scene unknown or hub not connected.`);
+                return;
+            }
+            await withDeadline(this.client.triggerScene(raw), DEADLINE_MS, 'Triggering a scene', this.timers);
+            return;
+        }
+        if (area !== 'devices') {
+            return;
+        }
+        const device = this.devices.get(oid);
+        if (!device || !this.queue || !this.hubUp) {
+            this.log.warn(`${fullId}: device unknown or hub not connected.`);
+            return;
+        }
+        const command = toCommand(device, key, value);
+        if (command.warning) {
+            this.log.warn(`${fullId}: ${command.warning}`);
+        }
+        if (!command.ok) {
+            return;
+        }
+        if (command.unchanged) {
+            const current = stateValues(device.deviceType, { [key]: device.attributes[key] }).get(key);
+            if (current !== undefined) {
+                await this.setStateAsync(fullId, current, true);
+            }
+            return;
+        }
+        this.queue.push(device.id, key, command.attributes);
     }
 
     private onUnload(callback: () => void): void {
-        callback();
+        try {
+            this.stopping = true;
+            this.client?.stop();
+            this.queue?.stop();
+            if (this.retryTimer) {
+                this.clearTimeout(this.retryTimer);
+            }
+            if (this.reloadTimer) {
+                this.clearTimeout(this.reloadTimer);
+            }
+            if (this.aliveTimer) {
+                this.clearInterval(this.aliveTimer);
+            }
+            void this.setState('info.connection', false, true);
+        } catch {
+            // nothing left to clean up
+        } finally {
+            callback();
+        }
     }
 }
 
