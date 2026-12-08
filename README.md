@@ -28,13 +28,14 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 |---|---|
 | `devices.<id>.isReachable` | Device reachable by the hub |
 | `devices.<id>.info.*` | Model, firmware, room, last seen, firmware update status |
-| `devices.<id>.isOn`, `lightLevel`, `colorTemperature`, `colorHue`, `colorSaturation` | Lights (writable where the device accepts it) |
-| `devices.<id>.isOn` | Outlets: switch on and off (writable) |
+| `devices.<id>.isOn`, `lightLevel`, `colorTemperature`, `colorHue`, `colorSaturation` | Lights |
+| `devices.<id>.isOn` | Outlets: switch on and off |
 | `devices.<id>.blindsTargetLevel` / `blindsCurrentLevel` | Blinds, 100 = open (target writable) |
 | `devices.<id>.blindsState` | Blinds movement: `stopped`, `up`, `down` |
+| `devices.<id>.stop` | Blinds: write `true` to stop the movement |
 | `devices.<id>.currentActivePower`, `currentVoltage`, `currentAmps`, `totalEnergyConsumed` | Outlets and energy sensors |
-| `devices.<id>.childLock`, `statusLight` | Outlets and air purifiers: button lock and status LED (writable) |
-| `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on (writable) |
+| `devices.<id>.childLock`, `statusLight` | Outlets and air purifiers: button lock and status LED |
+| `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on |
 | `devices.<id>.filterAlarmStatus`, `filterElapsedTime`, `filterLifetime` | Air purifier filter: replace indicator, minutes used, minutes of lifetime |
 | `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors (`currentPM25` also on air purifiers) |
 | `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors |
@@ -42,7 +43,10 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 | `devices.<id>.lastPress` | Remote: `singlePress`, `doublePress`, `longPress` (written on every press) |
 | `scenes.<id>.trigger` | Write `true` to run the scene |
 
-A value you write is confirmed (`ack: true`) only when the hub reports it back.
+Switches, levels, colours, the fan mode, child lock and status light are writable where the device
+reports that it accepts them; otherwise they are read-only. A value you write is confirmed
+(`ack: true`) when the hub reports it back; a value equal to the current one is confirmed at once,
+without a request to the hub.
 
 Devices removed from the hub are not deleted: `isReachable` turns false. Delete their objects by
 hand if they are gone for good.
