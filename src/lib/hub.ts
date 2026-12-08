@@ -257,7 +257,11 @@ export function discoverHub(timeoutMs: number, timers: Timers): Promise<string> 
             ]),
         );
         server.on('error', error => finish(error));
-        server.initServer();
+        try {
+            server.initServer();
+        } catch (error) {
+            finish(error instanceof Error ? error : new Error(String(error)));
+        }
     });
 }
 
@@ -295,6 +299,7 @@ export async function loadClient(host: string, token?: string): Promise<Client> 
     return {
         home: () => client.home(),
         authenticate: () => client.authenticate(),
+        // attributes are validated by mapping.ts (toCommand) before they get here
         setAttributes: (id, attributes) => client.devices.setAttributes({ id, attributes }),
         triggerScene: id => client.scenes.trigger({ id }),
         listen: callback => client.startListeningForUpdates(callback),
