@@ -3,6 +3,7 @@ import * as utils from '@iobroker/adapter-core';
 import {
     BACKOFF_MIN_MS,
     CommandQueue,
+    httpStatus,
     isAlive,
     isAuthError,
     loadClient,
@@ -104,8 +105,7 @@ class Dirigera extends utils.Adapter {
             this.queue ??= new CommandQueue(
                 (id, attributes) =>
                     withDeadline(client.setAttributes(id, attributes), DEADLINE_MS, 'Sending a command', this.timers),
-                (error, id) =>
-                    this.log.warn(`Command for device ${id} failed: ${errText(error)}. The state stays unconfirmed.`),
+                (error, id) => void this.commandFailed(error, `Command for device ${id}`),
             );
             if (this.stopping) {
                 return; // unload began while the hub answered: attach no listener
@@ -150,6 +150,17 @@ class Dirigera extends utils.Adapter {
         }, this.backoffMs);
     }
 
+    // An HTTP answer other than 401/403 means the hub is reachable: warn only. Anything else is connection loss.
+    private async commandFailed(error: unknown, what: string): Promise<void> {
+        const status = httpStatus(error);
+        if (status !== undefined && !isAuthError(error)) {
+            this.log.warn(`${what} failed: ${errText(error)}. The state stays unconfirmed.`);
+            return;
+        }
+        this.log.warn(`${what} failed: ${errText(error)}.`);
+        await this.handleFailure(error);
+    }
+
     private async setConnected(value: boolean): Promise<void> {
         if (value && !this.hubUp) {
             this.log.info(`Connected to the DIRIGERA hub at ${this.hubHost}.`);
@@ -184,15 +195,7 @@ class Dirigera extends utils.Adapter {
             await this.ensureDevice(oid, device);
             await this.writeDevice(oid, device, stateValues(device.deviceType, device.attributes));
         }
-        for (const [oid, device] of this.devices) {
-            if (!present.has(oid) && device.isReachable) {
-                this.log.info(
-                    `Device "${displayName(device)}" is no longer on the hub. Its objects are kept; delete devices.${oid} by hand if it is gone for good.`,
-                );
-                this.devices.set(oid, { ...device, isReachable: false });
-                await this.setStateChangedAsync(`devices.${oid}.isReachable`, false, true);
-            }
-        }
+        await this.markMissing(present);
         for (const scene of home.scenes) {
             const oid = objectId(scene.id);
             const name = scene.name || oid;
@@ -210,6 +213,36 @@ class Dirigera extends utils.Adapter {
                 read: false,
                 write: true,
             });
+        }
+    }
+
+    // Devices this instance knows (in memory or as objects) but the hub no longer lists: unreachable, never deleted.
+    private async markMissing(present: Set<string>): Promise<void> {
+        const prefix = `${this.namespace}.devices.`;
+        const known = new Set(this.devices.keys());
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}香` });
+        for (const row of view.rows) {
+            const oid = row.id.slice(prefix.length);
+            if (oid && !oid.includes('.')) {
+                known.add(oid);
+            }
+        }
+        for (const oid of known) {
+            if (present.has(oid)) {
+                continue;
+            }
+            const state = await this.getStateAsync(`devices.${oid}.isReachable`);
+            if (!state || state.val === false) {
+                continue;
+            }
+            const device = this.devices.get(oid);
+            this.log.info(
+                `Device "${device ? displayName(device) : oid}" is no longer on the hub. Its objects are kept; delete devices.${oid} by hand if it is gone for good.`,
+            );
+            if (device) {
+                this.devices.set(oid, { ...device, isReachable: false });
+            }
+            await this.setStateChangedAsync(`devices.${oid}.isReachable`, false, true);
         }
     }
 
@@ -361,7 +394,11 @@ class Dirigera extends utils.Adapter {
                 this.log.warn(`${fullId}: scene unknown or hub not connected.`);
                 return;
             }
-            await withDeadline(this.client.triggerScene(raw), DEADLINE_MS, 'Triggering a scene', this.timers);
+            try {
+                await withDeadline(this.client.triggerScene(raw), DEADLINE_MS, 'Triggering a scene', this.timers);
+            } catch (error) {
+                await this.commandFailed(error, `Scene ${oid}`);
+            }
             return;
         }
         if (area !== 'devices') {
@@ -379,7 +416,7 @@ class Dirigera extends utils.Adapter {
         if (!command.ok) {
             return;
         }
-        if (command.unchanged) {
+        if (command.unchanged && !this.queue.has(device.id, key)) {
             const current = stateValues(device.deviceType, { [key]: device.attributes[key] }).get(key);
             if (current !== undefined) {
                 await this.setStateAsync(fullId, current, true);
@@ -403,7 +440,7 @@ class Dirigera extends utils.Adapter {
             if (this.aliveTimer) {
                 this.clearInterval(this.aliveTimer);
             }
-            void this.setState('info.connection', false, true);
+            this.setState('info.connection', false, true).catch(() => undefined);
         } catch {
             // nothing left to clean up
         } finally {

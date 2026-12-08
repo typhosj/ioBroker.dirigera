@@ -100,6 +100,12 @@ tests.integration(path.join(__dirname, '..'), {
                 hub.emit({ type: 'deviceAdded', data: { id: 'new-device_1' } });
                 await waitFor(() => getObject('dirigera.0.devices.new-device_1'), o => o && o.common.name === 'New lamp', 10_000);
 
+                // A device leaves the hub: its objects stay, isReachable turns false.
+                home.devices = home.devices.filter(d => d.id !== 'new-device_1');
+                hub.emit({ type: 'deviceRemoved', data: { id: 'new-device_1' } });
+                await waitFor(() => getState('dirigera.0.devices.new-device_1.isReachable'), s => s && s.val === false && s.ack === true, 10_000);
+                expect(await getObject('dirigera.0.devices.new-device_1')).to.not.equal(null);
+
                 const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
                 const dump = {};
                 for (const row of list.rows) {
