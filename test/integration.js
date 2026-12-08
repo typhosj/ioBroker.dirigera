@@ -149,9 +149,10 @@ tests.integration(path.join(__dirname, '..'), {
             });
 
             // Last: the adapter halts and does nothing until the next start.
-            it('halts when the hub rejects the token on a command', async function () {
+            // A refused command only triggers a re-read; the re-read's 401 halts the adapter.
+            it('halts when the hub rejects the token', async function () {
                 this.timeout(90_000);
-                hub.failPatch(BLINDS, 401);
+                hub.revoke();
                 const harness = getHarness();
                 await call(harness.states.setState.bind(harness.states), `dirigera.0.devices.${BLINDS}.blindsTargetLevel`, { val: 50, ack: false });
                 await waitFor(connection, s => s && s.val === false, 15_000);

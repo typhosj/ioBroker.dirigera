@@ -10,7 +10,8 @@ const { WebSocketServer } = require('ws'); // installed with the dirigera depend
 async function startMockHub(home, token) {
     const pems = await selfsigned.generate([{ name: 'commonName', value: '127.0.0.1' }], { keySize: 2048, algorithm: 'sha256', notAfterDate: new Date(Date.now() + 86_400_000) });
     const requests = [];
-    const authorized = req => req.headers.authorization === `Bearer ${token}`;
+    let revoked = false;
+    const authorized = req => !revoked && req.headers.authorization === `Bearer ${token}`;
     let sockets = [];
     const failures = new Map(); // device ID -> HTTP status answered to its PATCH
 
@@ -90,6 +91,10 @@ async function startMockHub(home, token) {
         emit,
         /** Makes every PATCH of this device answer with `status` (e.g. 400, 401). */
         failPatch: (id, status) => failures.set(id, status),
+        /** Rejects the token from now on, as a hub does after the user removed the pairing. */
+        revoke: () => {
+            revoked = true;
+        },
         close: () =>
             new Promise(resolve => {
                 for (const s of sockets) {

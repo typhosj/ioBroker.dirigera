@@ -7,7 +7,6 @@ import {
     BACKOFF_MIN_MS,
     CommandQueue,
     httpStatus,
-    isAlive,
     ipFromMdnsResponse,
     isAuthError,
     nextBackoff,
@@ -139,14 +138,6 @@ describe('httpStatus', () => {
         ]) {
             expect(httpStatus(error)).to.equal(undefined);
         }
-    });
-});
-
-describe('isAlive', () => {
-    it('needs a recent message and a successful REST call', () => {
-        expect(isAlive(1000, true, 76_000, 75_000)).to.equal(true);
-        expect(isAlive(1000, true, 76_001, 75_000)).to.equal(false);
-        expect(isAlive(1000, false, 2000, 75_000)).to.equal(false);
     });
 });
 

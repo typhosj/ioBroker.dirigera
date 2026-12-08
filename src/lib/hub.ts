@@ -99,18 +99,6 @@ export function isAuthError(error: unknown): boolean {
 }
 
 /**
- * The hub counts as alive only with a successful REST call and a message within `windowMs`.
- *
- * @param lastMessageAt Time of the last hub message in milliseconds.
- * @param restOk Whether the last REST call succeeded.
- * @param now Current time in milliseconds.
- * @param windowMs Allowed silence in milliseconds.
- */
-export function isAlive(lastMessageAt: number, restOk: boolean, now: number, windowMs: number): boolean {
-    return restOk && now - lastMessageAt <= windowMs;
-}
-
-/**
  * Sends commands one at a time. A new value for the same device and attribute replaces a queued
  * one, so the queue holds at most one entry per writable state.
  */
