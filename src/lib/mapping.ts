@@ -648,3 +648,115 @@ export function toCommand(device: HubDevice, key: string, value: unknown): Comma
     }
     return command;
 }
+
+export type PressPattern = 'singlePress' | 'doublePress' | 'longPress';
+
+const PATTERNS: readonly string[] = ['singlePress', 'doublePress', 'longPress'];
+
+/** A device state change from the hub websocket; carries only the fields the event had. */
+export interface DeviceChange {
+    /** Raw hub ID of the device. */
+    id: string;
+    /** Hub attributes that changed; may be partial. */
+    attributes: Attributes;
+    /** New reachability, when the event carried it. */
+    isReachable?: boolean;
+    /** New room name, when the event carried a room. */
+    room?: string;
+    /** New last-seen time, when the event carried it. */
+    lastSeen?: string;
+}
+
+/** A parsed hub websocket message. */
+export type HubEvent =
+    | {
+          kind: 'device';
+          /** Device state change. */
+          change: DeviceChange;
+      }
+    | {
+          kind: 'press';
+          id: string;
+          /** Button press pattern. */
+          pattern: PressPattern;
+      }
+    | {
+          kind: 'reload';
+      }
+    | {
+          kind: 'other';
+      };
+
+const RELOAD_EVENTS = new Set([
+    'deviceAdded',
+    'deviceRemoved',
+    'deviceConfigurationChanged',
+    'sceneCreated',
+    'sceneUpdated',
+    'sceneDeleted',
+    'roomCreated',
+    'roomUpdated',
+    'roomDeleted',
+]);
+
+/**
+ * Classifies one hub websocket message. Only device state changes, remote presses and structural
+ * changes that need a reload are kept; everything else, including malformed messages, is `other`.
+ *
+ * @param raw Parsed websocket message; untrusted.
+ */
+export function parseEvent(raw: unknown): HubEvent {
+    if (!isRecord(raw) || typeof raw.type !== 'string') {
+        return { kind: 'other' };
+    }
+    if (RELOAD_EVENTS.has(raw.type)) {
+        return { kind: 'reload' };
+    }
+    const data = isRecord(raw.data) ? raw.data : undefined;
+    if (!data || typeof data.id !== 'string' || data.id === '') {
+        return { kind: 'other' };
+    }
+    if (raw.type === 'deviceStateChanged') {
+        const change: DeviceChange = {
+            id: data.id,
+            attributes: isRecord(data.attributes) ? { ...data.attributes } : {},
+        };
+        if (typeof data.isReachable === 'boolean') {
+            change.isReachable = data.isReachable;
+        }
+        if (isRecord(data.room) && typeof data.room.name === 'string') {
+            change.room = data.room.name;
+        }
+        if (typeof data.lastSeen === 'string') {
+            change.lastSeen = data.lastSeen;
+        }
+        return { kind: 'device', change };
+    }
+    if (
+        raw.type === 'remotePressEvent' &&
+        typeof data.clickPattern === 'string' &&
+        PATTERNS.includes(data.clickPattern)
+    ) {
+        return { kind: 'press', id: data.id, pattern: data.clickPattern as PressPattern };
+    }
+    return { kind: 'other' };
+}
+
+/**
+ * Merges a device change into a validated device and returns a new device; the input is not modified.
+ * Fields the change does not carry keep their old value.
+ *
+ * @param device Validated device before the change.
+ * @param change Parsed device change.
+ */
+export function applyChange(device: HubDevice, change: DeviceChange): HubDevice {
+    const name = change.attributes.customName;
+    return {
+        ...device,
+        attributes: { ...device.attributes, ...change.attributes },
+        customName: typeof name === 'string' ? name : device.customName,
+        isReachable: change.isReachable ?? device.isReachable,
+        room: change.room ?? device.room,
+        lastSeen: change.lastSeen ?? device.lastSeen,
+    };
+}

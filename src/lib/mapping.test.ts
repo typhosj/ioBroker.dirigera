@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+    applyChange,
     CONTROLLER_TYPES,
     displayName,
     infoValues,
     objectId,
     parseDevice,
+    parseEvent,
     parseHome,
     stateDefs,
     stateValues,
@@ -376,5 +378,125 @@ describe('toCommand', () => {
         expect(toCommand(device(ID.light), 'isOn', true)).to.deep.include({ unchanged: true });
         expect(toCommand(device(ID.blinds), 'blindsTargetLevel', 85)).to.deep.include({ unchanged: true });
         expect(toCommand(device(ID.purifier), 'fanMode', 1)).to.deep.include({ unchanged: true });
+    });
+});
+
+const envelope = {
+    id: 'e1',
+    time: '2026-12-08T09:00:00.000Z',
+    specversion: '1.1.0',
+    source: 'urn:com:ikea:homesmart:iotc:zigbee',
+};
+
+describe('parseEvent', () => {
+    it('reads a device state change with partial attributes', () => {
+        const event = parseEvent({
+            ...envelope,
+            type: 'deviceStateChanged',
+            data: {
+                id: ID.light,
+                type: 'light',
+                deviceType: 'light',
+                lastSeen: '2026-12-08T09:00:00.000Z',
+                isReachable: true,
+                attributes: { lightLevel: 40 },
+            },
+        });
+        expect(event).to.deep.equal({
+            kind: 'device',
+            change: {
+                id: ID.light,
+                attributes: { lightLevel: 40 },
+                isReachable: true,
+                lastSeen: '2026-12-08T09:00:00.000Z',
+            },
+        });
+    });
+
+    it('reads a room change inside a device event', () => {
+        const event = parseEvent({
+            ...envelope,
+            type: 'deviceStateChanged',
+            data: { id: ID.light, room: { id: 'r', name: 'Office' } },
+        });
+        expect(event).to.deep.equal({ kind: 'device', change: { id: ID.light, attributes: {}, room: 'Office' } });
+    });
+
+    it('reads remote presses and rejects unknown patterns', () => {
+        expect(
+            parseEvent({
+                ...envelope,
+                type: 'remotePressEvent',
+                data: { id: ID.controller, clickPattern: 'doublePress' },
+            }),
+        ).to.deep.equal({
+            kind: 'press',
+            id: ID.controller,
+            pattern: 'doublePress',
+        });
+        expect(
+            parseEvent({
+                ...envelope,
+                type: 'remotePressEvent',
+                data: { id: ID.controller, clickPattern: 'triplePress' },
+            }),
+        ).to.deep.equal({ kind: 'other' });
+    });
+
+    it('asks for a reload on structural changes', () => {
+        for (const type of [
+            'deviceAdded',
+            'deviceRemoved',
+            'deviceConfigurationChanged',
+            'sceneCreated',
+            'sceneUpdated',
+            'sceneDeleted',
+            'roomCreated',
+            'roomUpdated',
+            'roomDeleted',
+        ]) {
+            expect(parseEvent({ ...envelope, type, data: { id: 'x' } }), type).to.deep.equal({ kind: 'reload' });
+        }
+    });
+
+    it('treats pong, unknown and malformed messages as other', () => {
+        for (const raw of [
+            { ...envelope, type: 'pong', data: null },
+            { ...envelope, type: 'musicUpdated', data: {} },
+            { type: 'deviceStateChanged', data: { attributes: {} } },
+            { type: 42 },
+            'text',
+            null,
+        ]) {
+            expect(parseEvent(raw)).to.deep.equal({ kind: 'other' });
+        }
+    });
+});
+
+describe('applyChange', () => {
+    it('merges attributes and updates name, reachability, room and lastSeen', () => {
+        const before = device(ID.light);
+        const after = applyChange(before, {
+            id: ID.light,
+            attributes: { lightLevel: 10, customName: 'Desk lamp' },
+            isReachable: false,
+            room: 'Office',
+            lastSeen: '2026-12-08T10:00:00.000Z',
+        });
+        expect(after.attributes.lightLevel).to.equal(10);
+        expect(after.attributes.isOn).to.equal(true);
+        expect(after).to.deep.include({
+            customName: 'Desk lamp',
+            isReachable: false,
+            room: 'Office',
+            lastSeen: '2026-12-08T10:00:00.000Z',
+        });
+        expect(before.attributes.lightLevel).to.equal(80);
+    });
+
+    it('keeps fields the change does not carry', () => {
+        const before = device(ID.light);
+        const after = applyChange(before, { id: ID.light, attributes: {} });
+        expect(after).to.deep.include({ customName: 'Kitchen lamp', isReachable: true, room: 'Kitchen' });
     });
 });
