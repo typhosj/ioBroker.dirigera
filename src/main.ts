@@ -43,8 +43,8 @@ const TEXTS = {
     },
     notConnected: { en: 'Not connected to the hub.', de: 'Keine Verbindung zum Hub.' },
     diagWritten: {
-        en: 'Written: Files → {0} → diagnostics.json. Download it there and attach it to a GitHub issue. Look through it before posting.',
-        de: 'Geschrieben: Dateien → {0} → diagnostics.json. Dort herunterladen und an ein GitHub-Issue anhängen. Vor dem Posten bitte durchsehen.',
+        en: 'Written: Files → {0} → diagnostics.json. Download it there and attach it to a GitHub issue. Look through it before posting, and delete it there afterwards.',
+        de: 'Geschrieben: Dateien → {0} → diagnostics.json. Dort herunterladen und an ein GitHub-Issue anhängen. Vor dem Posten bitte durchsehen und danach dort löschen.',
     },
 } satisfies Record<string, Record<Lang, string>>;
 

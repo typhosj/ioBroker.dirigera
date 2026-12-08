@@ -93,6 +93,71 @@ describe('sanitizeHome', () => {
         expect(JSON.stringify(HOME)).to.include('Kitchen lamp');
     });
 
+    it('drops the hub location, consents and time zone', () => {
+        expect(text).to.not.include('Europe/Berlin');
+        expect(keysOf(clean).has('countryCode')).to.equal(false);
+    });
+
+    it('drops pairing secrets under spellings and keys no firmware has used yet', () => {
+        const raw = {
+            devices: [
+                {
+                    deviceType: 'light',
+                    attributes: {
+                        SetupCode: '11112222333',
+                        setup_code: '11112222334',
+                        'setup-code': '11112222335',
+                        manualPairingCode: '11112222336',
+                        QRCODE: 'MT:AAAA',
+                        onboardingPayload: 'MT:BBBB',
+                        somethingNew: '  mt:CCCC',
+                        AccessToken: 'tok-1',
+                        wifiSsid: 'MyHomeWifi',
+                        macAddress: 'aa:bb:cc:dd:ee:ff',
+                        Serial_Number: 'SER-1',
+                        lightLevel: 40,
+                    },
+                },
+            ],
+        };
+        const out = JSON.stringify(sanitizeHome(raw));
+        for (const secret of ['1111222233', 'MT:', 'mt:', 'tok-1', 'MyHomeWifi', 'aa:bb', 'SER-1']) {
+            expect(out, secret).to.not.include(secret);
+        }
+        expect(out).to.include('"lightLevel":40');
+    });
+
+    it('drops speaker playback data and aliases button labels', () => {
+        const raw = {
+            devices: [
+                {
+                    deviceType: 'speaker',
+                    attributes: {
+                        playbackAudio: {
+                            playItem: { title: 'Secret song', artist: 'Some artist', imageURL: 'https://x/y?sig=1' },
+                        },
+                        volume: 20,
+                    },
+                },
+                { deviceType: 'genericSwitch', attributes: { switchLabel: 'Bathroom mirror', batteryPercentage: 80 } },
+            ],
+        };
+        const out = JSON.stringify(sanitizeHome(raw));
+        for (const secret of ['Secret song', 'Some artist', 'sig=1', 'Bathroom mirror']) {
+            expect(out, secret).to.not.include(secret);
+        }
+        expect(out).to.include('"switchLabel":"genericSwitch-1"');
+        expect(out).to.include('"volume":20');
+    });
+
+    it('keeps a key named __proto__ as data and leaves the prototype alone', () => {
+        const raw: unknown = JSON.parse('{"__proto__": {"polluted": true}, "id": "x"}');
+        const out = sanitizeHome(raw) as Record<string, unknown>;
+        expect(Object.getPrototypeOf(out)).to.equal(Object.prototype);
+        expect(Object.keys(out)).to.include('__proto__');
+        expect(({} as Record<string, unknown>).polluted).to.equal(undefined);
+    });
+
     it('passes scalars and empty input through', () => {
         expect(sanitizeHome(null)).to.equal(null);
         expect(sanitizeHome(5)).to.equal(5);
