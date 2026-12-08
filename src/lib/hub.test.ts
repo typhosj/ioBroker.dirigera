@@ -1,0 +1,200 @@
+import 'chai-as-promised';
+import { expect } from 'chai';
+import * as sinon from 'sinon';
+
+import {
+    BACKOFF_MAX_MS,
+    BACKOFF_MIN_MS,
+    CommandQueue,
+    isAlive,
+    isAuthError,
+    nextBackoff,
+    parseHost,
+    withDeadline,
+    type Timers,
+} from './hub';
+
+describe('withDeadline', () => {
+    let clock: sinon.SinonFakeTimers;
+    let timers: Timers;
+    beforeEach(() => {
+        clock = sinon.useFakeTimers();
+        timers = { set: (fn, ms) => clock.setTimeout(fn, ms), clear: handle => clock.clearTimeout(handle as number) };
+    });
+    afterEach(() => clock.restore());
+
+    it('returns the result in time', async () => {
+        expect(await withDeadline(Promise.resolve(7), 1000, 'x', timers)).to.equal(7);
+        expect(clock.countTimers()).to.equal(0);
+    });
+
+    it('rejects with a message after the deadline', async () => {
+        const pending = withDeadline(new Promise(() => undefined), 10_000, 'Reading the hub', timers);
+        const check = expect(pending).to.be.rejectedWith('Reading the hub timed out after 10 s');
+        await clock.tickAsync(10_000);
+        await check;
+    });
+
+    it('swallows a rejection that arrives after the deadline', async () => {
+        let fail: (e: Error) => void = () => undefined;
+        const late = new Promise<never>((_, reject) => {
+            fail = reject;
+        });
+        const pending = withDeadline(late, 100, 'x', timers);
+        const check = expect(pending).to.be.rejectedWith('x timed out');
+        await clock.tickAsync(100);
+        await check;
+        fail(new Error('late'));
+        await clock.tickAsync(0);
+        // mocha.setup.js turns an unhandled rejection into a failure; reaching here is the assertion.
+    });
+
+    it('passes the original error through', async () => {
+        await expect(withDeadline(Promise.reject(new Error('boom')), 100, 'x', timers)).to.be.rejectedWith('boom');
+    });
+});
+
+describe('nextBackoff', () => {
+    it('starts at 30 s, doubles and caps at 5 min', () => {
+        expect(nextBackoff(undefined)).to.equal(BACKOFF_MIN_MS);
+        expect(nextBackoff(30_000)).to.equal(60_000);
+        expect(nextBackoff(120_000)).to.equal(240_000);
+        expect(nextBackoff(240_000)).to.equal(BACKOFF_MAX_MS);
+        expect(nextBackoff(BACKOFF_MAX_MS)).to.equal(BACKOFF_MAX_MS);
+    });
+
+    it('recovers from nonsense input', () => {
+        expect(nextBackoff(Number.NaN)).to.equal(BACKOFF_MIN_MS);
+        expect(nextBackoff(-5)).to.equal(BACKOFF_MIN_MS);
+        expect(nextBackoff(Infinity)).to.equal(BACKOFF_MIN_MS);
+    });
+});
+
+describe('parseHost', () => {
+    it('accepts IPv4 addresses and host names, trimmed', () => {
+        expect(parseHost('192.168.1.50')).to.equal('192.168.1.50');
+        expect(parseHost(' 10.0.0.1 ')).to.equal('10.0.0.1');
+        expect(parseHost('gw2-abc.local')).to.equal('gw2-abc.local');
+        expect(parseHost('dirigera')).to.equal('dirigera');
+        expect(parseHost('[fd00::1]')).to.equal('[fd00::1]');
+    });
+
+    it('rejects everything else', () => {
+        for (const raw of [
+            '',
+            '   ',
+            '256.1.1.1',
+            '1.2.3',
+            'http://1.2.3.4',
+            'a b',
+            'host:8443',
+            '-bad.local',
+            'x'.repeat(254),
+            42,
+            null,
+            undefined,
+            {},
+        ]) {
+            expect(parseHost(raw), JSON.stringify(raw)).to.equal(undefined);
+        }
+    });
+});
+
+describe('isAuthError', () => {
+    it('recognizes HTTP 401 and 403 from got', () => {
+        expect(isAuthError({ response: { statusCode: 401 } })).to.equal(true);
+        expect(isAuthError({ response: { statusCode: 403 } })).to.equal(true);
+    });
+
+    it('treats everything else as not an auth error', () => {
+        for (const error of [
+            { response: { statusCode: 500 } },
+            { response: {} },
+            new Error('ECONNREFUSED'),
+            null,
+            'x',
+        ]) {
+            expect(isAuthError(error)).to.equal(false);
+        }
+    });
+});
+
+describe('isAlive', () => {
+    it('needs a recent message and a successful REST call', () => {
+        expect(isAlive(1000, true, 76_000, 75_000)).to.equal(true);
+        expect(isAlive(1000, true, 76_001, 75_000)).to.equal(false);
+        expect(isAlive(1000, false, 2000, 75_000)).to.equal(false);
+    });
+});
+
+describe('CommandQueue', () => {
+    function deferred(): { promise: Promise<void>; resolve: () => void } {
+        let resolve: () => void = () => undefined;
+        const promise = new Promise<void>(r => {
+            resolve = r;
+        });
+        return { promise, resolve };
+    }
+
+    it('sends one at a time and replaces a queued value for the same attribute', async () => {
+        const sent: unknown[] = [];
+        const gate = deferred();
+        const queue = new CommandQueue(
+            async (id, attributes) => {
+                sent.push([id, attributes]);
+                if (sent.length === 1) {
+                    await gate.promise;
+                }
+            },
+            () => undefined,
+        );
+        queue.push('d1', 'lightLevel', { lightLevel: 10 });
+        queue.push('d1', 'lightLevel', { lightLevel: 20 });
+        queue.push('d1', 'lightLevel', { lightLevel: 30 });
+        queue.push('d1', 'isOn', { isOn: true });
+        expect(queue.size).to.equal(2);
+        gate.resolve();
+        await queue.idle();
+        expect(sent).to.deep.equal([
+            ['d1', { lightLevel: 10 }],
+            ['d1', { lightLevel: 30 }],
+            ['d1', { isOn: true }],
+        ]);
+    });
+
+    it('reports a failed send and goes on', async () => {
+        const errors: string[] = [];
+        const sent: string[] = [];
+        const queue = new CommandQueue(
+            id => {
+                if (id === 'bad') {
+                    return Promise.reject(new Error('nope'));
+                }
+                sent.push(id);
+                return Promise.resolve();
+            },
+            (error, id) => errors.push(`${id}:${(error as Error).message}`),
+        );
+        queue.push('bad', 'isOn', { isOn: true });
+        queue.push('good', 'isOn', { isOn: true });
+        await queue.idle();
+        expect(errors).to.deep.equal(['bad:nope']);
+        expect(sent).to.deep.equal(['good']);
+    });
+
+    it('drops everything after stop', async () => {
+        const sent: string[] = [];
+        const queue = new CommandQueue(
+            id => {
+                sent.push(id);
+                return Promise.resolve();
+            },
+            () => undefined,
+        );
+        queue.stop();
+        queue.push('d1', 'isOn', { isOn: true });
+        await queue.idle();
+        expect(sent).to.deep.equal([]);
+        expect(queue.size).to.equal(0);
+    });
+});
