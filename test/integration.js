@@ -1,0 +1,123 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { expect } = require('chai');
+const { tests } = require('@iobroker/testing');
+const { startMockHub } = require('./mock-hub');
+
+const DUMP = path.join(os.tmpdir(), 'dirigera.0.json');
+const TOKEN = 'test-token';
+const LIGHT = '0b1e8c3a-1111-4c1d-9e2f-000000000001_1';
+const BLINDS = '0b1e8c3a-1111-4c1d-9e2f-000000000003_1';
+const ENV = '0b1e8c3a-1111-4c1d-9e2f-000000000005_1';
+const CONTROLLER = '0b1e8c3a-1111-4c1d-9e2f-00000000000c_1';
+
+process.env.DIRIGERA_TEST_INSECURE_TLS = '1';
+
+function call(fn, ...args) {
+    return new Promise((resolve, reject) => fn(...args, (err, result) => (err ? reject(err) : resolve(result))));
+}
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function waitFor(read, predicate, timeoutMs) {
+    const end = Date.now() + timeoutMs;
+    let last;
+    while (Date.now() < end) {
+        last = await read();
+        if (predicate(last)) {
+            return last;
+        }
+        await sleep(300);
+    }
+    throw new Error(`condition not met, last value ${JSON.stringify(last)}`);
+}
+
+// js-controller decrypts `encryptedNative` fields on start. Values without the `$/aes-192-cbc:`
+// prefix are decrypted with the legacy XOR scheme, so this is enough to store a test token.
+function legacyEncrypt(secret, value) {
+    let result = '';
+    for (let i = 0; i < value.length; i++) {
+        result += String.fromCharCode(secret[i % secret.length].charCodeAt(0) ^ value.charCodeAt(i));
+    }
+    return result;
+}
+
+tests.integration(path.join(__dirname, '..'), {
+    defineAdditionalTests({ suite }) {
+        suite('works against a mock hub', getHarness => {
+            let hub;
+            let home;
+            before(async () => {
+                home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+                hub = await startMockHub(home, TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('connects, creates objects, sends commands and receives events', async function () {
+                this.timeout(90_000);
+                const harness = getHarness();
+                const systemConfig = await call(harness.objects.getObject.bind(harness.objects), 'system.config');
+                await harness.changeAdapterConfig('dirigera', {
+                    native: { host: '127.0.0.1', token: legacyEncrypt(systemConfig.native.secret, TOKEN) },
+                });
+                await harness.startAdapterAndWait();
+
+                const getState = async id => call(harness.states.getState.bind(harness.states), id);
+                const getObject = async id => call(harness.objects.getObject.bind(harness.objects), id);
+                const setState = (id, state) => call(harness.states.setState.bind(harness.states), id, state);
+
+                await waitFor(() => getState('dirigera.0.info.connection'), s => s && s.val === true, 20_000);
+
+                const level = await getObject(`dirigera.0.devices.${LIGHT}.lightLevel`);
+                expect(level.common).to.deep.include({ role: 'level.dimmer', write: true, min: 1, max: 100 });
+                expect((await getObject(`dirigera.0.devices.${LIGHT}`)).common.name).to.equal('Kitchen lamp');
+                expect((await getState(`dirigera.0.devices.${ENV}.currentCO2`)).val).to.equal(612);
+                expect(await getObject(`dirigera.0.devices.${ENV}.setupCode`)).to.equal(null);
+                expect(await getObject(`dirigera.0.devices.${CONTROLLER}.lastPress`)).to.not.equal(null);
+                expect(await getObject('dirigera.0.scenes.scene-0001.trigger')).to.not.equal(null);
+
+                // Command: sent to the hub, acknowledged only by the hub's event.
+                await setState(`dirigera.0.devices.${LIGHT}.lightLevel`, { val: 40, ack: false });
+                await waitFor(() => getState(`dirigera.0.devices.${LIGHT}.lightLevel`), s => s && s.val === 40 && s.ack === true, 10_000);
+                const patch = hub.requests.find(r => r.method === 'PATCH' && r.url.includes(LIGHT));
+                expect(patch.body).to.deep.equal([{ attributes: { lightLevel: 40 } }]);
+
+                // Blind direction is inverted on the wire.
+                await setState(`dirigera.0.devices.${BLINDS}.blindsTargetLevel`, { val: 100, ack: false });
+                await waitFor(() => getState(`dirigera.0.devices.${BLINDS}.blindsTargetLevel`), s => s && s.val === 100 && s.ack === true, 10_000);
+                expect(hub.requests.find(r => r.method === 'PATCH' && r.url.includes(BLINDS)).body).to.deep.equal([{ attributes: { blindsTargetLevel: 0 } }]);
+
+                // A command equal to the current value is acknowledged without a request.
+                const before = hub.requests.length;
+                await setState(`dirigera.0.devices.${LIGHT}.isOn`, { val: true, ack: false });
+                await waitFor(() => getState(`dirigera.0.devices.${LIGHT}.isOn`), s => s && s.ack === true, 5_000);
+                expect(hub.requests.length).to.equal(before);
+
+                // Remote press.
+                hub.emit({ type: 'remotePressEvent', data: { id: CONTROLLER, clickPattern: 'doublePress' } });
+                await waitFor(() => getState(`dirigera.0.devices.${CONTROLLER}.lastPress`), s => s && s.val === 'doublePress' && s.ack, 5_000);
+
+                // Scene trigger.
+                await setState('dirigera.0.scenes.scene-0001.trigger', { val: true, ack: false });
+                await waitFor(async () => hub.requests.some(r => r.method === 'POST' && r.url === '/v1/scenes/scene-0001/trigger'), x => x, 5_000);
+
+                // A new device arrives: the adapter re-reads /home and creates it.
+                home.devices.push({ ...home.devices[0], id: 'new-device_1', attributes: { ...home.devices[0].attributes, customName: 'New lamp' } });
+                hub.emit({ type: 'deviceAdded', data: { id: 'new-device_1' } });
+                await waitFor(() => getObject('dirigera.0.devices.new-device_1'), o => o && o.common.name === 'New lamp', 10_000);
+
+                const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
+                const dump = {};
+                for (const row of list.rows) {
+                    dump[row.id] = row.value;
+                }
+                fs.writeFileSync(DUMP, JSON.stringify(dump, null, 2));
+            });
+        });
+    },
+});
