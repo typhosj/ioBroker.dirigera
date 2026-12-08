@@ -1,3 +1,6 @@
+import createMdnsServer from 'mdns-server';
+import { isIP } from 'node:net';
+
 /** Timer functions handed in by the adapter, so helpers use `adapter.setTimeout`. */
 export interface Timers {
     /** Schedules `callback` after `ms` and returns a handle for `clear`. */
@@ -174,4 +177,126 @@ export class CommandQueue {
             }
         }
     }
+}
+
+const SERVICE = '_ihsp._tcp.local';
+
+function records(response: Record<string, unknown>): Record<string, unknown>[] {
+    return [response.answers, response.additionals]
+        .flatMap(list => (Array.isArray(list) ? list : []))
+        .filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null && !Array.isArray(r));
+}
+
+/**
+ * The hub's address from an mDNS response, only if the response is about the DIRIGERA service.
+ *
+ * @param response Parsed mDNS response; anything else is malformed.
+ */
+export function ipFromMdnsResponse(response: unknown): string | undefined {
+    if (typeof response !== 'object' || response === null || Array.isArray(response)) {
+        return undefined;
+    }
+    const all = records(response as Record<string, unknown>);
+    const mentions = (value: unknown): boolean =>
+        typeof value === 'string' && value.replace(/\.$/, '').endsWith(SERVICE);
+    if (!all.some(r => mentions(r.name) || mentions(r.data))) {
+        return undefined;
+    }
+    const v4 = all.find(r => r.type === 'A' && typeof r.data === 'string' && isIP(r.data) === 4);
+    if (v4) {
+        return v4.data as string;
+    }
+    const v6 = all.find(
+        r =>
+            r.type === 'AAAA' &&
+            typeof r.data === 'string' &&
+            isIP(r.data) === 6 &&
+            r.data !== '::' &&
+            r.data !== '::1' &&
+            !/^fe[89ab][0-9a-f]:/i.test(r.data),
+    );
+    return v6 ? `[${v6.data as string}]` : undefined;
+}
+
+/**
+ * Finds the hub by mDNS (`_ihsp._tcp`), as the library does internally.
+ *
+ * @param timeoutMs Time to wait for an answer, in milliseconds.
+ * @param timers Timer functions of the adapter.
+ */
+export function discoverHub(timeoutMs: number, timers: Timers): Promise<string> {
+    const server = createMdnsServer({ reuseAddr: true, loopback: false, noInit: true });
+    return new Promise((resolve, reject) => {
+        let done = false;
+        let handle: unknown = undefined;
+        const finish = (error: Error | undefined, ip?: string): void => {
+            if (done) {
+                return;
+            }
+            done = true;
+            timers.clear(handle);
+            server.destroy();
+            if (error) {
+                reject(error);
+            } else {
+                resolve(ip as string);
+            }
+        };
+        handle = timers.set(() => finish(new Error(`No hub answered within ${timeoutMs / 1000} s`)), timeoutMs);
+        server.on('response', response => {
+            const ip = ipFromMdnsResponse(response);
+            if (ip) {
+                finish(undefined, ip);
+            }
+        });
+        server.on('ready', () =>
+            server.query([
+                { name: `${SERVICE}.`, type: 'A' },
+                { name: `${SERVICE}.`, type: 'AAAA' },
+                { name: `${SERVICE}.`, type: 'PTR' },
+            ]),
+        );
+        server.on('error', error => finish(error));
+        server.initServer();
+    });
+}
+
+/** What the adapter uses of the library, flattened so it can be replaced in tests. */
+export interface Client {
+    /** Full home state as the hub reports it. */
+    home(): Promise<unknown>;
+    /** Pairs with the hub (button on the hub) and returns the access token. */
+    authenticate(): Promise<string>;
+    /** Sets attributes of one device. */
+    setAttributes(id: string, attributes: Record<string, unknown>): Promise<void>;
+    /** Triggers one scene. */
+    triggerScene(id: string): Promise<void>;
+    /** Starts the hub event stream; the callback gets each raw event. */
+    listen(callback: (event: unknown) => void): void;
+    /** Stops the hub event stream. */
+    stop(): void;
+}
+
+/**
+ * Loads the ESM-only library and creates a client. `DIRIGERA_TEST_INSECURE_TLS=1` turns off the
+ * pinned hub certificate for the integration test's mock hub; the configuration cannot set it.
+ *
+ * @param host Hub address (IPv4, host name or bracketed IPv6).
+ * @param token Access token; omitted before pairing.
+ */
+export async function loadClient(host: string, token?: string): Promise<Client> {
+    const { createDirigeraClient } = await import('dirigera');
+    const client = await createDirigeraClient({
+        gatewayIP: host,
+        accessToken: token,
+        rejectUnauthorized: process.env.DIRIGERA_TEST_INSECURE_TLS !== '1',
+    });
+    return {
+        home: () => client.home(),
+        authenticate: () => client.authenticate(),
+        setAttributes: (id, attributes) => client.devices.setAttributes({ id, attributes }),
+        triggerScene: id => client.scenes.trigger({ id }),
+        listen: callback => client.startListeningForUpdates(callback),
+        stop: () => client.stopListeningForUpdates(),
+    };
 }

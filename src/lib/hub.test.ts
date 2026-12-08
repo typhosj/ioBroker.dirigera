@@ -7,6 +7,7 @@ import {
     BACKOFF_MIN_MS,
     CommandQueue,
     isAlive,
+    ipFromMdnsResponse,
     isAuthError,
     nextBackoff,
     parseHost,
@@ -217,5 +218,50 @@ describe('CommandQueue', () => {
         await queue.idle();
         expect(sent).to.deep.equal([]);
         expect(queue.size).to.equal(0);
+    });
+});
+
+describe('ipFromMdnsResponse', () => {
+    const ptr = { name: '_ihsp._tcp.local', type: 'PTR', data: 'gw2-0123._ihsp._tcp.local' };
+
+    it('returns the IPv4 address of a DIRIGERA answer', () => {
+        expect(
+            ipFromMdnsResponse({
+                answers: [ptr],
+                additionals: [{ name: 'gw2-0123.local', type: 'A', data: '192.168.1.50' }],
+            }),
+        ).to.equal('192.168.1.50');
+        expect(
+            ipFromMdnsResponse({ answers: [ptr, { name: 'gw2-0123.local', type: 'A', data: '10.0.0.9' }] }),
+        ).to.equal('10.0.0.9');
+    });
+
+    it('falls back to a routable IPv6 address in brackets', () => {
+        expect(
+            ipFromMdnsResponse({
+                answers: [ptr, { type: 'AAAA', data: 'fe80::1' }, { type: 'AAAA', data: 'fd00::5' }],
+            }),
+        ).to.equal('[fd00::5]');
+    });
+
+    it('ignores answers of other services and unusable addresses', () => {
+        expect(
+            ipFromMdnsResponse({
+                answers: [
+                    { name: '_googlecast._tcp.local', type: 'PTR', data: 'tv._googlecast._tcp.local' },
+                    { type: 'A', data: '192.168.1.7' },
+                ],
+            }),
+        ).to.equal(undefined);
+        expect(
+            ipFromMdnsResponse({ answers: [ptr, { type: 'AAAA', data: 'fe80::1' }, { type: 'AAAA', data: '::1' }] }),
+        ).to.equal(undefined);
+        expect(ipFromMdnsResponse({ answers: [ptr, { type: 'A', data: 'not-an-ip' }] })).to.equal(undefined);
+    });
+
+    it('tolerates malformed responses', () => {
+        for (const raw of [null, {}, { answers: 'x' }, { answers: [null, 3] }]) {
+            expect(ipFromMdnsResponse(raw)).to.equal(undefined);
+        }
     });
 });
