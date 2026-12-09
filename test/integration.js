@@ -115,7 +115,8 @@ tests.integration(path.join(__dirname, '..'), {
                 await waitFor(() => getObject('dirigera.0.devices.new-device_1'), o => o && o.common.name === 'New lamp', 10_000);
 
                 // A device leaves the hub: its objects stay, unreachable turns true.
-                expect((await getState('dirigera.0.devices.new-device_1.unreachable')).val).to.equal(false);
+                // The device object exists before its states are written: wait for the value.
+                await waitFor(() => getState('dirigera.0.devices.new-device_1.unreachable'), s => s && s.val === false && s.ack === true, 10_000);
                 home.devices = home.devices.filter(d => d.id !== 'new-device_1');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'new-device_1' } });
                 await waitFor(() => getState('dirigera.0.devices.new-device_1.unreachable'), s => s && s.val === true && s.ack === true, 10_000);
