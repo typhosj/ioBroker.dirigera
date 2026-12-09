@@ -4,6 +4,7 @@ import { sanitizeHome } from './lib/diagnostics';
 import { discoverHub, errorText, loadClient, parseHost, withDeadline, type Timers } from './lib/hub';
 import {
     INFO_STATES,
+    UNREACHABLE,
     applyChange,
     displayName,
     infoValues,
@@ -237,18 +238,37 @@ class Dirigera extends utils.Adapter {
             if (present.has(oid)) {
                 continue;
             }
-            const state = await this.getStateAsync(`devices.${oid}.isReachable`);
-            if (!state || state.val === false) {
+            const base = `devices.${oid}`;
+            const unreachable = `${base}.${UNREACHABLE.key}`;
+            await this.migrateDevice(base);
+            const state = await this.getStateAsync(unreachable);
+            if (state?.val === true) {
                 continue;
             }
             const device = this.devices.get(oid);
             this.log.info(
-                `Device "${device ? displayName(device) : oid}" is no longer on the hub. Its objects are kept; delete devices.${oid} by hand if it is gone for good.`,
+                `Device "${device ? displayName(device) : oid}" is no longer on the hub. Its objects are kept; delete ${base} by hand if it is gone for good.`,
             );
             if (device) {
                 this.devices.set(oid, { ...device, isReachable: false });
             }
-            await this.setStateChangedAsync(`devices.${oid}.isReachable`, false, true);
+            // Objects of a device that left the hub before 0.1.2 have no unreachable state yet.
+            await this.ensureState(unreachable, UNREACHABLE.common);
+            await this.setStateChangedAsync(unreachable, true, true);
+        }
+    }
+
+    // Up to 0.1.1 a device had isReachable, with statusStates.onlineId pointing at it; unreachable replaces both.
+    private async migrateDevice(base: string): Promise<void> {
+        const offlineId = `${this.namespace}.${base}.${UNREACHABLE.key}`;
+        const device = await this.getObjectAsync(base);
+        const common = device?.common as ioBroker.DeviceCommon | undefined;
+        if (device && common && JSON.stringify(common.statusStates) !== JSON.stringify({ offlineId })) {
+            common.statusStates = { offlineId };
+            await this.setObjectAsync(base, device);
+        }
+        if (await this.getObjectAsync(`${base}.isReachable`)) {
+            await this.delObjectAsync(`${base}.isReachable`);
         }
     }
 
@@ -257,9 +277,10 @@ class Dirigera extends utils.Adapter {
         const name = displayName(device);
         await this.setObjectNotExistsAsync(base, {
             type: 'device',
-            common: { name, statusStates: { onlineId: `${this.namespace}.${base}.isReachable` } },
+            common: { name, statusStates: { offlineId: `${this.namespace}.${base}.${UNREACHABLE.key}` } },
             native: { id: device.id, deviceType: device.deviceType },
         });
+        await this.migrateDevice(base);
         await this.updateName(base, name);
         await this.setObjectNotExistsAsync(`${base}.info`, {
             type: 'channel',
@@ -311,7 +332,7 @@ class Dirigera extends utils.Adapter {
 
     private async writeDevice(oid: string, device: HubDevice, values: Map<string, Scalar>): Promise<void> {
         const base = `devices.${oid}`;
-        await this.setStateChangedAsync(`${base}.isReachable`, device.isReachable, true);
+        await this.setStateChangedAsync(`${base}.${UNREACHABLE.key}`, !device.isReachable, true);
         for (const [key, value] of Object.entries(infoValues(device))) {
             await this.setStateChangedAsync(`${base}.info.${key}`, value, true);
         }

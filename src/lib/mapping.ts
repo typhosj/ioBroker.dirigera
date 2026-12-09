@@ -158,7 +158,7 @@ export type Scalar = boolean | number | string;
 
 /** A state to create: its ID segment and the ioBroker common part. */
 export interface StateDef {
-    /** Attribute key, or a fixed key such as `isReachable`. */
+    /** Attribute key, or a fixed key such as `unreachable`. */
     key: string;
     /** Object common part. */
     common: ioBroker.StateCommon;
@@ -528,6 +528,12 @@ function canStop(device: HubDevice): boolean {
     return device.deviceType === 'blinds' && device.canReceive.has('blindsState');
 }
 
+/** True when the hub cannot reach the device; the role the type detector looks for on every device type. */
+export const UNREACHABLE: StateDef = {
+    key: 'unreachable',
+    common: { name: 'Unreachable', type: 'boolean', role: 'indicator.maintenance.unreach', read: true, write: false },
+};
+
 /**
  * State definitions for a device: reachability first, then every mapped attribute the hub sends,
  * then `lastPress` for button devices.
@@ -535,12 +541,7 @@ function canStop(device: HubDevice): boolean {
  * @param device Validated device.
  */
 export function stateDefs(device: HubDevice): StateDef[] {
-    const defs: StateDef[] = [
-        {
-            key: 'isReachable',
-            common: { name: 'Reachable', type: 'boolean', role: 'indicator.reachable', read: true, write: false },
-        },
-    ];
+    const defs: StateDef[] = [UNREACHABLE];
     for (const spec of ATTRIBUTES) {
         if (!applies(spec, device.deviceType) || !(spec.key in device.attributes)) {
             continue;

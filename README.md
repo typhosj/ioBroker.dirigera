@@ -26,7 +26,7 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 
 | State | Meaning |
 |---|---|
-| `devices.<id>.isReachable` | Device reachable by the hub |
+| `devices.<id>.unreachable` | Device not reachable by the hub |
 | `devices.<id>.info.*` | Model, firmware, room, last seen, firmware update status |
 | `devices.<id>.isOn`, `lightLevel`, `colorTemperature`, `colorHue`, `colorSaturation` | Lights |
 | `devices.<id>.isOn` | Outlets: switch on and off |
@@ -48,7 +48,7 @@ reports that it accepts them; otherwise they are read-only. A value you write is
 (`ack: true`) when the hub reports it back; a value equal to the current one is confirmed at once,
 without a request to the hub.
 
-Devices removed from the hub are not deleted: `isReachable` turns false. Delete their objects by
+Devices removed from the hub are not deleted: `unreachable` turns true. Delete their objects by
 hand if they are gone for good.
 
 ## Reporting problems
@@ -69,6 +69,10 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (typhosj) The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start
 
 ### 0.1.1 (2026-12-09)
 

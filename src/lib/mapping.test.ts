@@ -162,14 +162,18 @@ describe('stateDefs', () => {
     it('creates writable light states with per-device colour temperature range', () => {
         const defs = defsByKey(ID.light);
         expect(Object.keys(defs)).to.deep.equal([
-            'isReachable',
+            'unreachable',
             'isOn',
             'lightLevel',
             'colorTemperature',
             'colorHue',
             'colorSaturation',
         ]);
-        expect(defs.isReachable).to.deep.include({ type: 'boolean', role: 'indicator.reachable', write: false });
+        expect(defs.unreachable).to.deep.include({
+            type: 'boolean',
+            role: 'indicator.maintenance.unreach',
+            write: false,
+        });
         expect(defs.isOn).to.deep.include({ type: 'boolean', role: 'switch.light', read: true, write: true });
         expect(defs.lightLevel).to.deep.include({ role: 'level.dimmer', unit: '%', min: 1, max: 100, write: true });
         expect(defs.colorTemperature).to.deep.include({
@@ -244,11 +248,11 @@ describe('stateDefs', () => {
 
     it('gives controllers battery and lastPress, the repeater only reachability', () => {
         const ctl = defsByKey(ID.controller);
-        expect(Object.keys(ctl)).to.deep.equal(['isReachable', 'batteryPercentage', 'lastPress']);
+        expect(Object.keys(ctl)).to.deep.equal(['unreachable', 'batteryPercentage', 'lastPress']);
         expect(ctl.lastPress).to.deep.include({ type: 'string', role: 'text', write: false });
         expect(CONTROLLER_TYPES).to.include('shortcutController');
-        expect(Object.keys(defsByKey(ID.repeater))).to.deep.equal(['isReachable']);
-        expect(Object.keys(defsByKey(ID.hub))).to.deep.equal(['isReachable']);
+        expect(Object.keys(defsByKey(ID.repeater))).to.deep.equal(['unreachable']);
+        expect(Object.keys(defsByKey(ID.hub))).to.deep.equal(['unreachable']);
     });
 
     it('sets no undefined keys in common (they break the object check after JSON)', () => {

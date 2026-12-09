@@ -11,6 +11,7 @@ const LIGHT = '0b1e8c3a-1111-4c1d-9e2f-000000000001_1';
 const BLINDS = '0b1e8c3a-1111-4c1d-9e2f-000000000003_1';
 const ENV = '0b1e8c3a-1111-4c1d-9e2f-000000000005_1';
 const CONTROLLER = '0b1e8c3a-1111-4c1d-9e2f-00000000000c_1';
+const WATER = '0b1e8c3a-1111-4c1d-9e2f-000000000008_1';
 
 // The adapter process loads mock-hub-tls.js, which accepts the mock hub's self-signed certificate.
 const ADAPTER_ENV = {
@@ -71,6 +72,12 @@ tests.integration(path.join(__dirname, '..'), {
                 expect((await getState(`dirigera.0.devices.${ENV}.currentCO2`)).val).to.equal(612);
                 expect(await getObject(`dirigera.0.devices.${ENV}.setupCode`)).to.equal(null);
                 expect(await getObject(`dirigera.0.devices.${CONTROLLER}.lastPress`)).to.not.equal(null);
+                // unreachable is the inverse of the hub's isReachable, for both values the hub sends.
+                expect((await getObject(`dirigera.0.devices.${LIGHT}.unreachable`)).common).to.deep.include({ role: 'indicator.maintenance.unreach', write: false });
+                expect((await getState(`dirigera.0.devices.${LIGHT}.unreachable`)).val).to.equal(false);
+                expect((await getState(`dirigera.0.devices.${WATER}.unreachable`)).val).to.equal(true);
+                expect((await getObject(`dirigera.0.devices.${LIGHT}`)).common.statusStates).to.deep.equal({ offlineId: `dirigera.0.devices.${LIGHT}.unreachable` });
+                expect(await getObject(`dirigera.0.devices.${LIGHT}.isReachable`)).to.equal(null);
                 expect(await getObject('dirigera.0.scenes.scene-0001.trigger')).to.not.equal(null);
 
                 // Command: sent to the hub, acknowledged only by the hub's event.
@@ -107,10 +114,11 @@ tests.integration(path.join(__dirname, '..'), {
                 hub.emit({ type: 'deviceAdded', data: { id: 'new-device_1' } });
                 await waitFor(() => getObject('dirigera.0.devices.new-device_1'), o => o && o.common.name === 'New lamp', 10_000);
 
-                // A device leaves the hub: its objects stay, isReachable turns false.
+                // A device leaves the hub: its objects stay, unreachable turns true.
+                expect((await getState('dirigera.0.devices.new-device_1.unreachable')).val).to.equal(false);
                 home.devices = home.devices.filter(d => d.id !== 'new-device_1');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'new-device_1' } });
-                await waitFor(() => getState('dirigera.0.devices.new-device_1.isReachable'), s => s && s.val === false && s.ack === true, 10_000);
+                await waitFor(() => getState('dirigera.0.devices.new-device_1.unreachable'), s => s && s.val === true && s.ack === true, 10_000);
                 expect(await getObject('dirigera.0.devices.new-device_1')).to.not.equal(null);
 
                 const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
@@ -182,23 +190,39 @@ tests.integration(path.join(__dirname, '..'), {
                 await hub.close();
             });
 
-            it('marks it unreachable and keeps its objects', async function () {
+            it('marks it unreachable, keeps its objects and converts objects of 0.1.1', async function () {
                 this.timeout(60_000);
                 const harness = getHarness();
                 await harness.changeAdapterConfig('dirigera', { native: { host: '127.0.0.1', token: TOKEN } });
+                // Objects as 0.1.1 left them (isReachable, statusStates.onlineId): two devices the hub
+                // no longer lists, last seen reachable and already unreachable, and one still on the hub.
                 const ghost = 'dirigera.0.devices.ghost_1';
-                await call(harness.objects.setObject.bind(harness.objects), ghost, { type: 'device', common: { name: 'Ghost' }, native: { id: 'ghost_1' } });
-                await call(harness.objects.setObject.bind(harness.objects), `${ghost}.isReachable`, {
-                    type: 'state',
-                    common: { name: 'Reachable', type: 'boolean', role: 'indicator.reachable', read: true, write: false },
-                    native: {},
-                });
-                await call(harness.states.setState.bind(harness.states), `${ghost}.isReachable`, { val: true, ack: true });
+                const gone = 'dirigera.0.devices.ghost_2';
+                const light = `dirigera.0.devices.${LIGHT}`;
+                for (const [id, reachable] of [[ghost, true], [gone, false], [light, true]]) {
+                    await call(harness.objects.setObject.bind(harness.objects), id, {
+                        type: 'device',
+                        common: { name: 'Old', statusStates: { onlineId: `${id}.isReachable` } },
+                        native: {},
+                    });
+                    await call(harness.objects.setObject.bind(harness.objects), `${id}.isReachable`, {
+                        type: 'state',
+                        common: { name: 'Reachable', type: 'boolean', role: 'indicator.reachable', read: true, write: false },
+                        native: {},
+                    });
+                    await call(harness.states.setState.bind(harness.states), `${id}.isReachable`, { val: reachable, ack: true });
+                }
                 await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 const read = id => call(harness.states.getState.bind(harness.states), id);
+                const object = id => call(harness.objects.getObject.bind(harness.objects), id);
                 await waitFor(() => read('dirigera.0.info.connection'), s => s && s.val === true, 20_000);
-                await waitFor(() => read(`${ghost}.isReachable`), s => s && s.val === false && s.ack === true, 10_000);
-                expect(await call(harness.objects.getObject.bind(harness.objects), ghost)).to.not.equal(null);
+                for (const [id, unreachable] of [[ghost, true], [gone, true], [light, false]]) {
+                    await waitFor(() => read(`${id}.unreachable`), s => s && s.val === unreachable && s.ack === true, 10_000);
+                    expect((await object(`${id}.unreachable`)).common).to.deep.include({ role: 'indicator.maintenance.unreach' });
+                    expect((await object(id)).common.statusStates).to.deep.equal({ offlineId: `${id}.unreachable` });
+                    expect(await object(`${id}.isReachable`)).to.equal(null);
+                    expect(await read(`${id}.isReachable`)).to.equal(null);
+                }
             });
         });
 
