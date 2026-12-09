@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "news": {
+            "0.1.2": {
+                "en": "The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start",
+                "de": "Der Gerätestatus `isReachable` wird durch `unreachable` ersetzt (true, wenn der Hub das Gerät nicht erreicht), mit der Rolle, die der Type-Detector erwartet; vorhandene Objekte werden beim Start umgestellt",
+                "ru": "Состояние устройства `isReachable` заменено на `unreachable` (true, если хаб не может связаться с устройством) с ролью, которую ожидает type-detector; существующие объекты преобразуются при запуске",
+                "pt": "O estado do dispositivo `isReachable` é substituído por `unreachable` (true quando o hub não consegue alcançar o dispositivo), com a função que o type-detector espera; os objetos existentes são convertidos no arranque",
+                "nl": "De apparaatstatus `isReachable` is vervangen door `unreachable` (true als de hub het apparaat niet kan bereiken), met de rol die de type-detector verwacht; bestaande objecten worden bij het starten omgezet",
+                "fr": "L'état d'appareil `isReachable` est remplacé par `unreachable` (true lorsque le hub ne peut pas joindre l'appareil), avec le rôle attendu par le type-detector ; les objets existants sont convertis au démarrage",
+                "it": "Lo stato del dispositivo `isReachable` è sostituito da `unreachable` (true quando l'hub non riesce a raggiungere il dispositivo), con il ruolo previsto dal type-detector; gli oggetti esistenti vengono convertiti all'avvio",
+                "es": "El estado del dispositivo `isReachable` se sustituye por `unreachable` (true cuando el hub no puede alcanzar el dispositivo), con el rol que espera el type-detector; los objetos existentes se convierten al iniciar",
+                "pl": "Stan urządzenia `isReachable` zostaje zastąpiony przez `unreachable` (true, gdy hub nie może połączyć się z urządzeniem), z rolą oczekiwaną przez type-detector; istniejące obiekty są konwertowane przy uruchomieniu",
+                "uk": "Стан пристрою `isReachable` замінено на `unreachable` (true, коли хаб не може зв’язатися з пристроєм) з роллю, яку очікує type-detector; наявні об’єкти перетворюються під час запуску",
+                "zh-cn": "设备状态 `isReachable` 已替换为 `unreachable`（网关无法连接设备时为 true），并使用 type-detector 所需的角色；现有对象会在启动时转换"
+            },
             "0.1.1": {
                 "en": "The hub certificate check can no longer be turned off from outside the adapter\nThe hints in the instance settings use the full width on every screen size\nThe instance settings and their messages are translated correctly into all eleven admin languages\nHub IDs with capital letters get object IDs in lower case, so no two differ only in case",
                 "de": "Die Prüfung des Hub-Zertifikats lässt sich nicht mehr von außerhalb des Adapters abschalten\nDie Hinweise in den Instanzeinstellungen nutzen auf jeder Bildschirmgröße die volle Breite\nDie Instanzeinstellungen und ihre Meldungen sind korrekt in alle elf Admin-Sprachen übersetzt\nHub-IDs mit Großbuchstaben erhalten Objekt-IDs in Kleinbuchstaben, sodass sich keine zwei nur in der Groß- und Kleinschreibung unterscheiden",

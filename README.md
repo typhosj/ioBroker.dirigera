@@ -70,7 +70,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.1.2 (2026-12-09)
 
 - (typhosj) The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start
 
