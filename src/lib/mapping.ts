@@ -131,17 +131,18 @@ export function parseHome(raw: unknown): HubHome {
 }
 
 /**
- * Object ID segment for a raw hub ID. Valid IDs stay as they are; any other ID is sanitized and
- * gets a hash of the raw ID appended, so the result is stable and collision-free without state.
+ * Object ID segment for a raw hub ID, always lower case. IDs of `a-z`, `0-9`, `_` and `-` (what the
+ * hub uses) stay as they are; any other ID is lowered, sanitized and gets a hash of the raw ID
+ * appended, so the result is stable and no two results differ only in case.
  *
  * @param raw Raw hub ID.
  */
 export function objectId(raw: string): string {
-    if (/^[A-Za-z0-9_-]+$/.test(raw)) {
+    if (/^[a-z0-9_-]+$/.test(raw)) {
         return raw;
     }
     const hash = createHash('sha1').update(raw).digest('hex').slice(0, 8);
-    return `${raw.replace(/[^A-Za-z0-9_-]/g, '_')}_${hash}`;
+    return `${raw.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}_${hash}`;
 }
 
 /**

@@ -1,11 +1,11 @@
 {
     "Create diagnostics file": "Criar arquivo de diagnóstico",
-    "Find hub": "Encontrar centro",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Para relatórios de erros: cria uma cópia dos dados do hub com nomes substituídos e códigos de emparelhamento, números de série e dados do usuário removidos. Examine o arquivo antes de publicá-lo.",
+    "Find hub": "Procurar hub",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Para relatórios de erros: cria uma cópia dos dados do hub com os nomes substituídos e os códigos de emparelhamento, números de série e dados de usuário removidos. Revise o arquivo antes de publicá-lo.",
     "Hub IP address": "Endereço IP do hub",
-    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Endereço IPv4 ou nome do host do hub DIRIGERA, por exemplo 192.168.1.50",
-    "Not paired yet": "Ainda não pareado",
-    "Pair with hub": "Emparelhar com hub",
+    "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Endereço IPv4 ou nome de host do hub DIRIGERA, por exemplo 192.168.1.50",
+    "Not paired yet": "Ainda não emparelhado",
+    "Pair with hub": "Emparelhar com o hub",
     "Paired": "Emparelhado",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Pressione \"Emparelhar com hub\" e, a seguir, pressione o botão de ação na parte inferior do hub em 60 segundos. Salve as configurações posteriormente."
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Pressione \"Emparelhar com o hub\" e, em até 60 segundos, pressione o botão de ação na parte inferior do hub. Depois, salve as configurações."
 }

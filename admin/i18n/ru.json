@@ -1,11 +1,11 @@
 {
     "Create diagnostics file": "Создать файл диагностики",
     "Find hub": "Найти хаб",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Для отчетов об ошибках: создается копия данных концентратора с замененными именами и удаленными кодами сопряжения, серийными номерами и пользовательскими данными. Прежде чем опубликовать, просмотрите файл.",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Для отчётов об ошибках: создаёт копию данных хаба, в которой имена заменены, а коды сопряжения, серийные номера и данные пользователей удалены. Просмотрите файл перед публикацией.",
     "Hub IP address": "IP-адрес хаба",
     "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "IPv4-адрес или имя хоста хаба DIRIGERA, например 192.168.1.50",
-    "Not paired yet": "Еще не сопряжено",
+    "Not paired yet": "Ещё не сопряжено",
     "Pair with hub": "Сопряжение с хабом",
-    "Paired": "Парный",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Нажмите «Сопряжение с хабом», затем нажмите кнопку действия на нижней стороне хаба в течение 60 секунд. После этого сохраните настройки."
+    "Paired": "Сопряжено",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Нажмите «Сопряжение с хабом», затем в течение 60 секунд нажмите кнопку действия на нижней стороне хаба. После этого сохраните настройки."
 }

@@ -1,11 +1,11 @@
 {
     "Create diagnostics file": "Crea file di diagnostica",
-    "Find hub": "Trova hub",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Per segnalazioni di bug: crea una copia dei dati dell'hub con i nomi sostituiti e i codici di accoppiamento, i numeri di serie e i dati utente rimossi. Controlla il file prima di pubblicarlo.",
-    "Hub IP address": "Indirizzo IP dell’hub",
+    "Find hub": "Cerca hub",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Per le segnalazioni di bug: crea una copia dei dati dell'hub con i nomi sostituiti e i codici di associazione, i numeri di serie e i dati utente rimossi. Controlla il file prima di pubblicarlo.",
+    "Hub IP address": "Indirizzo IP dell'hub",
     "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Indirizzo IPv4 o nome host dell'hub DIRIGERA, ad esempio 192.168.1.50",
-    "Not paired yet": "Non ancora accoppiato",
-    "Pair with hub": "Accoppiamento con hub",
-    "Paired": "Accoppiato",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Premi \"Associa all'hub\", quindi premi il pulsante di azione sulla parte inferiore dell'hub entro 60 secondi. Successivamente salvare le impostazioni."
+    "Not paired yet": "Non ancora associato",
+    "Pair with hub": "Associa all'hub",
+    "Paired": "Associato",
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Premi \"Associa all'hub\", poi entro 60 secondi premi il pulsante di azione sulla parte inferiore dell'hub. Infine salva le impostazioni."
 }

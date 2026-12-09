@@ -1,11 +1,11 @@
 {
-    "Create diagnostics file": "Diagnostisch bestand maken",
-    "Find hub": "Zoek hub",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Voor bugrapporten: maakt een kopie van de hubgegevens waarbij de namen zijn vervangen en de koppelingscodes, serienummers en gebruikersgegevens zijn verwijderd. Blader het bestand door voordat u het plaatst.",
+    "Create diagnostics file": "Diagnosebestand maken",
+    "Find hub": "Hub zoeken",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Voor foutmeldingen: maakt een kopie van de hubgegevens waarin namen zijn vervangen en koppelcodes, serienummers en gebruikersgegevens zijn verwijderd. Bekijk het bestand voordat u het plaatst.",
     "Hub IP address": "IP-adres van de hub",
     "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "IPv4-adres of hostnaam van de DIRIGERA-hub, bijvoorbeeld 192.168.1.50",
     "Not paired yet": "Nog niet gekoppeld",
-    "Pair with hub": "Combineer met hub",
+    "Pair with hub": "Koppelen met hub",
     "Paired": "Gekoppeld",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Druk op ‘Koppelen met hub’ en druk vervolgens binnen 60 seconden op de actieknop aan de onderkant van de hub. Sla daarna de instellingen op."
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Druk op \"Koppelen met hub\" en druk daarna binnen 60 seconden op de actieknop aan de onderkant van de hub. Sla vervolgens de instellingen op."
 }

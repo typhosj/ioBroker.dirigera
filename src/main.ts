@@ -17,40 +17,11 @@ import {
     type Scalar,
 } from './lib/mapping';
 import { HubSession, type AppliedEvent } from './lib/session';
+import { languageOf, text, type Lang, type TextKey } from './lib/texts';
 
 const DISCOVERY_MS = 10_000;
 /** The library retries the token request for 60 s; give it a little more. */
 const PAIR_DEADLINE_MS = 70_000;
-
-type Lang = 'en' | 'de';
-const TEXTS = {
-    found: {
-        en: 'Hub found at {0}. Now press "Pair with hub".',
-        de: 'Hub gefunden unter {0}. Jetzt „Mit Hub koppeln“ drücken.',
-    },
-    notFound: {
-        en: 'No hub found. Enter its IP address by hand (your router lists it).',
-        de: 'Kein Hub gefunden. IP-Adresse von Hand eintragen (der Router zeigt sie an).',
-    },
-    badHost: {
-        en: 'Enter a valid IP address or host name first.',
-        de: 'Zuerst eine gültige IP-Adresse oder einen Hostnamen eintragen.',
-    },
-    paired: { en: 'Paired. Save the settings to connect.', de: 'Gekoppelt. Einstellungen speichern, um zu verbinden.' },
-    pairBusy: {
-        en: 'Pairing is already running. Press the action button on the underside of the hub.',
-        de: 'Die Kopplung läuft bereits. Die Taste an der Unterseite des Hubs drücken.',
-    },
-    pairFailed: {
-        en: 'Pairing failed: {0}. Press the action button on the underside of the hub within 60 seconds after pressing "Pair with hub".',
-        de: 'Kopplung fehlgeschlagen: {0}. Nach „Mit Hub koppeln“ innerhalb von 60 Sekunden die Taste an der Unterseite des Hubs drücken.',
-    },
-    notConnected: { en: 'Not connected to the hub.', de: 'Keine Verbindung zum Hub.' },
-    diagWritten: {
-        en: 'Written: Files → {0} → diagnostics.json. Download it there and attach it to a GitHub issue. Look through it before posting, and delete it there afterwards.',
-        de: 'Geschrieben: Dateien → {0} → diagnostics.json. Dort herunterladen und an ein GitHub-Issue anhängen. Vor dem Posten bitte durchsehen und danach dort löschen.',
-    },
-} satisfies Record<string, Record<Lang, string>>;
 
 class Dirigera extends utils.Adapter {
     private session: HubSession | undefined;
@@ -86,7 +57,7 @@ class Dirigera extends utils.Adapter {
         await this.setStateAsync('info.connection', false, true);
         try {
             const systemConfig = await this.getForeignObjectAsync('system.config');
-            this.lang = systemConfig?.common?.language === 'de' ? 'de' : 'en';
+            this.lang = languageOf(systemConfig?.common?.language);
         } catch (error) {
             this.log.warn(`Cannot read the system language: ${errorText(error)}. Admin messages are in English.`);
         }
@@ -121,8 +92,8 @@ class Dirigera extends utils.Adapter {
         await this.session.start();
     }
 
-    private text(key: keyof typeof TEXTS, ...args: string[]): string {
-        return args.reduce((out, arg, index) => out.replace(`{${index}}`, () => arg), TEXTS[key][this.lang]);
+    private text(key: TextKey, ...args: string[]): string {
+        return text(this.lang, key, ...args);
     }
 
     private onMessage(obj: ioBroker.Message): void {
@@ -255,7 +226,7 @@ class Dirigera extends utils.Adapter {
     private async markMissing(present: Set<string>): Promise<void> {
         const prefix = `${this.namespace}.devices.`;
         const known = new Set(this.devices.keys());
-        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}香` });
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}\u9999` });
         for (const row of view.rows) {
             const oid = row.id.slice(prefix.length);
             if (oid && !oid.includes('.')) {

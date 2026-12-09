@@ -2,7 +2,7 @@
 
 # ioBroker.dirigera
 
-Connects the [IKEA DIRIGERA hub](https://www.ikea.com/de/de/p/dirigera-steuergeraet-fuer-smarte-produkte-weiss-smart-50503414/)
+Connects the [IKEA DIRIGERA hub](https://www.ikea.com/gb/en/p/dirigera-hub-for-smart-products-white-smart-50503409/)
 to ioBroker over its local API. Every device paired to the hub, Zigbee and Matter alike, its
 scenes and remote button presses appear as states. No cloud, no IKEA account, no Matter pairing.
 
@@ -74,6 +74,8 @@ kWh, and which remotes report button presses.
 
 - (typhosj) The hub certificate check can no longer be turned off from outside the adapter
 - (typhosj) The hints in the instance settings use the full width on every screen size
+- (typhosj) The instance settings and their messages are translated correctly into all eleven admin languages
+- (typhosj) Hub IDs with capital letters get object IDs in lower case, so no two differ only in case
 
 ### 0.1.0 (2026-12-08)
 

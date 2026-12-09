@@ -121,6 +121,18 @@ describe('objectId', () => {
     it('handles the empty string', () => {
         expect(objectId('')).to.match(/^_[0-9a-f]{8}$/);
     });
+
+    it('never returns two IDs that differ only in case', () => {
+        const raws = ['abc_1', 'ABC_1', 'Abc_1', 'aBc_1', 'İ', 'i', 'ẞ', 'ß'];
+        const ids = raws.map(objectId);
+        expect(new Set(ids.map(id => id.toLowerCase())).size).to.equal(raws.length);
+        for (const id of ids) {
+            expect(id).to.match(/^[a-z0-9_-]+$/);
+        }
+        expect(objectId('abc_1')).to.equal('abc_1');
+        expect(objectId('ABC_1')).to.match(/^abc_1_[0-9a-f]{8}$/);
+        expect(objectId('ABC_1')).to.equal(objectId('ABC_1'));
+    });
 });
 
 describe('displayName', () => {
