@@ -1,6 +1,6 @@
 {
   "name": "iobroker.dirigera",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connects the IKEA DIRIGERA hub: lights, outlets, blinds, air purifiers, sensors, remotes and scenes, locally and without cloud",
   "author": {
     "name": "typhosj",

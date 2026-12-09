@@ -70,7 +70,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.1.1 (2026-12-09)
 
 - (typhosj) The hub certificate check can no longer be turned off from outside the adapter
 - (typhosj) The hints in the instance settings use the full width on every screen size
