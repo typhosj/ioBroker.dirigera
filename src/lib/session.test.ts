@@ -208,6 +208,27 @@ describe('HubSession', () => {
             expect(order).to.deep.equal(['sync']);
             expect(client.count('home')).to.equal(1);
         });
+
+        it('logs the full payload of every button event at debug level, also one it does not apply', async () => {
+            await session.start();
+            const data = { id: 'remote_1', clickPattern: 'triplePress', buttonIndex: 2 };
+            client.emit({ type: 'remotePressEvent', data });
+            client.emit({ type: 'remotePressEvent' });
+            client.emit(change({ isOn: true }));
+            await clock.tickAsync(0);
+            expect(logs.debug).to.deep.equal([
+                `Button event from the hub: ${JSON.stringify(data)}`,
+                'Button event from the hub: undefined',
+            ]);
+        });
+
+        it('cuts the logged button payload at 500 characters', async () => {
+            await session.start();
+            client.emit({ type: 'remotePressEvent', data: { id: 'remote_1', extra: 'x'.repeat(1000) } });
+            await clock.tickAsync(0);
+            expect(logs.debug).to.have.length(1);
+            expect(logs.debug[0]).to.have.length('Button event from the hub: '.length + 500);
+        });
     });
 
     describe('event gaps and a silent stream', () => {
