@@ -8,7 +8,7 @@ import {
     type Client,
     type Timers,
 } from './hub';
-import { parseEvent, parseHome, type HubEvent, type HubHome } from './mapping';
+import { isRecord, parseEvent, parseHome, type HubEvent, type HubHome } from './mapping';
 
 export const DEADLINE_MS = 10_000;
 /** Allowed silence on the event stream; the library pings every 30 s and the hub answers with `pong`. */
@@ -231,6 +231,10 @@ export class HubSession {
             this.scheduleReload();
         }
         this.lastMessageAt = now;
+        if (isRecord(raw) && raw.type === 'remotePressEvent') {
+            // Full payload, so a tester's debug log shows what a remote sends beyond id and clickPattern.
+            this.host.log.debug(`Button event from the hub: ${String(JSON.stringify(raw.data)).slice(0, 500)}`);
+        }
         const event = parseEvent(raw);
         if (event.kind === 'reload') {
             this.scheduleReload();

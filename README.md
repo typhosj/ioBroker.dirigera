@@ -69,6 +69,9 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (typhosj) Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)
 
 ### 0.1.2 (2026-12-09)
 
