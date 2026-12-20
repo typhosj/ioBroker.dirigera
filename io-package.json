@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "news": {
+            "0.1.3": {
+                "en": "Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)",
+                "de": "Jedes Tastenereignis vom Hub wird mit vollem Inhalt ins Debug-Log geschrieben, um herauszufinden, wie sich Fernbedienungen mit mehreren Tasten unterscheiden lassen (#5)",
+                "ru": "Каждое событие нажатия кнопки от хаба записывается в журнал отладки целиком, чтобы выяснить, как различать кнопки пультов с несколькими кнопками (#5)",
+                "pt": "Cada evento de botão enviado pelo hub é gravado por completo no log de depuração, para descobrir como distinguir os botões de comandos com vários botões (#5)",
+                "nl": "Elke knopgebeurtenis van de hub wordt met de volledige inhoud in het debuglog geschreven, om uit te zoeken hoe de knoppen van afstandsbedieningen met meerdere knoppen te onderscheiden zijn (#5)",
+                "fr": "Chaque événement de bouton envoyé par le hub est écrit en entier dans le journal de débogage, afin de savoir comment distinguer les boutons des télécommandes à plusieurs boutons (#5)",
+                "it": "Ogni evento di pulsante inviato dall'hub viene scritto per intero nel log di debug, per capire come distinguere i pulsanti dei telecomandi con più pulsanti (#5)",
+                "es": "Cada evento de botón enviado por el hub se escribe completo en el registro de depuración, para averiguar cómo distinguir los botones de los mandos con varios botones (#5)",
+                "pl": "Każde zdarzenie przycisku wysłane przez hub jest zapisywane w całości w dzienniku debugowania, aby ustalić, jak rozróżniać przyciski pilotów z kilkoma przyciskami (#5)",
+                "uk": "Кожна подія натискання кнопки від хаба записується до журналу налагодження повністю, щоб з’ясувати, як розрізняти кнопки пультів із кількома кнопками (#5)",
+                "zh-cn": "网关发送的每个按键事件都会以完整内容写入调试日志，以便弄清如何区分多按键遥控器上的各个按键 (#5)"
+            },
             "0.1.2": {
                 "en": "The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start",
                 "de": "Der Gerätestatus `isReachable` wird durch `unreachable` ersetzt (true, wenn der Hub das Gerät nicht erreicht), mit der Rolle, die der Type-Detector erwartet; vorhandene Objekte werden beim Start umgestellt",
