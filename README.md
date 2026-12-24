@@ -48,6 +48,10 @@ reports that it accepts them; otherwise they are read-only. A value you write is
 (`ack: true`) when the hub reports it back; a value equal to the current one is confirmed at once,
 without a request to the hub.
 
+The STYRBAR has one `lastPress` for all four buttons: the hub reports that a button was pressed, but
+not which one. The BILRESA with two buttons appears as one device per button, each with its own
+`lastPress`.
+
 Devices removed from the hub are not deleted: `unreachable` turns true. Delete their objects by
 hand if they are gone for good.
 
