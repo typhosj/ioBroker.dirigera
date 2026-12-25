@@ -1,7 +1,7 @@
 {
     "Create diagnostics file": "Создать файл диагностики",
     "Find hub": "Найти хаб",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Для отчётов об ошибках: создаёт копию данных хаба, в которой имена заменены, а коды сопряжения, серийные номера и данные пользователей удалены. Просмотрите файл перед публикацией.",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "Для отчётов об ошибках: создаёт копию данных хаба, в которой имена заменены, а коды сопряжения, серийные номера и данные пользователей удалены. Просмотрите файл перед публикацией. Он находится в меню Admin в разделе «Файлы», в папке этого экземпляра (например, dirigera.0) → diagnostics.json. После скачивания удалите его там.",
     "Hub IP address": "IP-адрес хаба",
     "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "IPv4-адрес или имя хоста хаба DIRIGERA, например 192.168.1.50",
     "Not paired yet": "Ещё не сопряжено",

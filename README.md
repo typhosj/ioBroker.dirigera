@@ -74,6 +74,10 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
+### **WORK IN PROGRESS**
+
+- (typhosj) The settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)
+
 ### 0.1.3 (2026-12-20)
 
 - (typhosj) Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)

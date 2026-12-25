@@ -1,7 +1,7 @@
 {
     "Create diagnostics file": "Créer un fichier de diagnostic",
     "Find hub": "Rechercher le hub",
-    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.": "Pour les rapports de bogues : crée une copie des données du hub dans laquelle les noms sont remplacés et les codes d'association, numéros de série et données utilisateur sont supprimés. Relisez le fichier avant de le publier.",
+    "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "Pour les rapports de bogues : crée une copie des données du hub dans laquelle les noms sont remplacés et les codes d'association, numéros de série et données utilisateur sont supprimés. Relisez le fichier avant de le publier. Il se trouve dans le menu Admin sous Fichiers, dans le dossier de cette instance (p. ex. dirigera.0) → diagnostics.json. Supprimez-le à cet endroit après l'avoir téléchargé.",
     "Hub IP address": "Adresse IP du hub",
     "IPv4 address or host name of the DIRIGERA hub, for example 192.168.1.50": "Adresse IPv4 ou nom d'hôte du hub DIRIGERA, par exemple 192.168.1.50",
     "Not paired yet": "Pas encore associé",

@@ -74,7 +74,7 @@
         },
         "diagnosticsHint": {
             "type": "staticText",
-            "text": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it.",
+            "text": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.",
             "newLine": true,
             "xs": 12,
             "sm": 12,
