@@ -120,7 +120,8 @@
     "protectedNative": ["token"],
     "native": {
         "host": "",
-        "token": ""
+        "token": "",
+        "removeDeletedDevices": false
     },
     "objects": [],
     "instanceObjects": [

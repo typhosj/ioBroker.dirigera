@@ -25,6 +25,7 @@ function change(attributes: Record<string, unknown>): unknown {
 }
 
 const PONG = { type: 'pong', data: null };
+const REMOVED = { type: 'deviceRemoved', data: { id: 'gone_1' } };
 const DEVICE_ADDED = { type: 'deviceAdded', data: { id: 'new_1' } };
 
 interface Deferred<T> {
@@ -93,6 +94,7 @@ describe('HubSession', () => {
     let session: HubSession;
     let order: string[];
     let connected: boolean[];
+    let removals: string[][];
     let logs: Record<'debug' | 'info' | 'warn' | 'error', string[]>;
     let known: boolean;
     let applyGate: (() => Promise<void>) | undefined;
@@ -106,6 +108,7 @@ describe('HubSession', () => {
         client = new FakeClient();
         order = [];
         connected = [];
+        removals = [];
         logs = { debug: [], info: [], warn: [], error: [] };
         known = true;
         applyGate = undefined;
@@ -118,7 +121,8 @@ describe('HubSession', () => {
                 warn: (message: string) => logs.warn.push(message),
                 error: (message: string) => logs.error.push(message),
             },
-            sync: () => {
+            sync: (_home, removed) => {
+                removals.push([...removed]);
                 order.push('sync');
                 return Promise.resolve();
             },
@@ -177,6 +181,38 @@ describe('HubSession', () => {
             read.resolve(HOME);
             await clock.tickAsync(0);
             expect(order).to.deep.equal(['sync', 'sync', 'apply {"isOn":true}']);
+        });
+
+        it('passes a removed device to the next snapshot only, once for repeated events', async () => {
+            await session.start();
+            client.emit(REMOVED);
+            client.emit(REMOVED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            client.emit(DEVICE_ADDED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(removals).to.deep.equal([[], ['gone_1'], []]);
+        });
+
+        it('checks a removal reported during a read against the snapshot after it', async () => {
+            await session.start();
+            const read = deferred<unknown>();
+            client.homeResult = () => read.promise;
+            client.emit(DEVICE_ADDED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            client.emit(REMOVED);
+            read.resolve(HOME);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(removals).to.deep.equal([[], [], ['gone_1']]);
+        });
+
+        it('keeps a reported removal when the read fails, until the hub answers again', async () => {
+            await session.start();
+            client.homeResult = networkDown;
+            client.emit(REMOVED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            client.homeResult = () => Promise.resolve(HOME);
+            await clock.tickAsync(MINUTE);
+            expect(removals).to.deep.equal([[], ['gone_1']]);
         });
 
         it('applies events strictly in arrival order, even when one takes longer', async () => {

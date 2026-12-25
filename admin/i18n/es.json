@@ -1,5 +1,6 @@
 {
     "Create diagnostics file": "Crear archivo de diagnóstico",
+    "Delete objects of removed devices": "Eliminar los objetos de dispositivos quitados",
     "Find hub": "Buscar hub",
     "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "Para informes de errores: crea una copia de los datos del hub con los nombres reemplazados y los códigos de emparejamiento, números de serie y datos de usuario eliminados. Revise el archivo antes de publicarlo. Lo encontrará en el menú de Admin en Archivos, en la carpeta de esta instancia (p. ej. dirigera.0) → diagnostics.json. Elimínelo allí después de descargarlo.",
     "Hub IP address": "Dirección IP del hub",
@@ -7,5 +8,6 @@
     "Not paired yet": "Aún no emparejado",
     "Pair with hub": "Emparejar con el hub",
     "Paired": "Emparejado",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Pulse \"Emparejar con el hub\" y, en los 60 segundos siguientes, pulse el botón de acción de la parte inferior del hub. Después, guarde la configuración."
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Pulse \"Emparejar con el hub\" y, en los 60 segundos siguientes, pulse el botón de acción de la parte inferior del hub. Después, guarde la configuración.",
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Cuando quita un dispositivo del hub con el adaptador conectado, se eliminan sus objetos, incluidos ajustes como el historial y la habitación. Desactivado: se conservan y se marcan como inaccesibles."
 }

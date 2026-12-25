@@ -7,5 +7,7 @@
     "Paired": "Paired",
     "Not paired yet": "Not paired yet",
     "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.",
-    "Create diagnostics file": "Create diagnostics file"
+    "Create diagnostics file": "Create diagnostics file",
+    "Delete objects of removed devices": "Delete objects of removed devices",
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable."
 }

@@ -1,5 +1,6 @@
 {
     "Create diagnostics file": "创建诊断文件",
+    "Delete objects of removed devices": "删除已移除设备的对象",
     "Find hub": "查找网关",
     "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "用于错误报告：创建网关数据的副本，其中名称已被替换，配对码、序列号和用户数据已被删除。发布前请仔细检查该文件。文件位于 Admin 菜单的“文件”中，在此实例的文件夹（例如 dirigera.0）→ diagnostics.json。下载后请在该处删除。",
     "Hub IP address": "网关 IP 地址",
@@ -7,5 +8,6 @@
     "Not paired yet": "尚未配对",
     "Pair with hub": "与网关配对",
     "Paired": "已配对",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "按“与网关配对”，然后在 60 秒内按下网关底部的操作按钮。之后保存设置。"
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "按“与网关配对”，然后在 60 秒内按下网关底部的操作按钮。之后保存设置。",
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "在适配器已连接时从网关移除设备，其对象将被删除，包括历史记录和房间等设置。关闭时：对象会保留并标记为不可达。"
 }

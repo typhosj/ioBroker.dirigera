@@ -39,6 +39,11 @@ export interface HubHome {
     scenes: HubScene[];
     /** Entries dropped because they were malformed. */
     skipped: number;
+    /**
+     * Raw IDs of all devices in the answer, malformed ones included. Undefined when the answer cannot
+     * prove that a device is gone: the device list is empty, or an entry has no readable ID.
+     */
+    listed: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -108,7 +113,14 @@ export function parseHome(raw: unknown): HubHome {
     let skipped = 0;
     const devices: HubDevice[] = [];
     const seen = new Set<string>();
+    const listed = new Set<string>();
+    let conclusive = raw.devices.length > 0;
     for (const entry of [...(isRecord(raw.hub) ? [raw.hub] : []), ...raw.devices]) {
+        if (isRecord(entry) && typeof entry.id === 'string' && entry.id !== '') {
+            listed.add(entry.id);
+        } else {
+            conclusive = false;
+        }
         const device = parseDevice(entry);
         if (!device) {
             skipped++;
@@ -127,7 +139,7 @@ export function parseHome(raw: unknown): HubHome {
             skipped++;
         }
     }
-    return { devices, scenes, skipped };
+    return { devices, scenes, skipped, listed: conclusive ? listed : undefined };
 }
 
 /**
@@ -741,6 +753,8 @@ export type HubEvent =
       }
     | {
           kind: 'reload';
+          /** Raw ID of the device the hub reported as removed. */
+          removed?: string;
       }
     | {
           kind: 'other';
@@ -758,6 +772,16 @@ const RELOAD_EVENTS = new Set([
     'roomDeleted',
 ]);
 
+// Seen on a hub: `data.id`. The library's types say `removedDeviceId.id` instead, so both are read.
+function removedId(raw: Record<string, unknown>): string | undefined {
+    for (const holder of [raw.data, raw.removedDeviceId]) {
+        if (isRecord(holder) && typeof holder.id === 'string' && holder.id !== '') {
+            return holder.id;
+        }
+    }
+    return undefined;
+}
+
 /**
  * Classifies one hub websocket message. Only device state changes, remote presses and structural
  * changes that need a reload are kept; everything else, including malformed messages, is `other`.
@@ -769,7 +793,8 @@ export function parseEvent(raw: unknown): HubEvent {
         return { kind: 'other' };
     }
     if (RELOAD_EVENTS.has(raw.type)) {
-        return { kind: 'reload' };
+        const removed = raw.type === 'deviceRemoved' ? removedId(raw) : undefined;
+        return removed === undefined ? { kind: 'reload' } : { kind: 'reload', removed };
     }
     const data = isRecord(raw.data) ? raw.data : undefined;
     if (!data || typeof data.id !== 'string' || data.id === '') {

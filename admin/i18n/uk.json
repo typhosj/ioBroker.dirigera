@@ -1,5 +1,6 @@
 {
     "Create diagnostics file": "Створити файл діагностики",
+    "Delete objects of removed devices": "Видаляти об’єкти видалених пристроїв",
     "Find hub": "Знайти хаб",
     "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "Для звітів про помилки: створює копію даних хаба, у якій імена замінено, а коди з’єднання, серійні номери й дані користувачів видалено. Перегляньте файл перед публікацією. Він знаходиться в меню Admin у розділі «Файли», у папці цього екземпляра (наприклад, dirigera.0) → diagnostics.json. Після завантаження видаліть його там.",
     "Hub IP address": "IP-адреса хаба",
@@ -7,5 +8,6 @@
     "Not paired yet": "Ще не з’єднано",
     "Pair with hub": "З’єднати з хабом",
     "Paired": "З’єднано",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Натисніть «З’єднати з хабом», а потім протягом 60 секунд натисніть кнопку дії на нижній частині хаба. Після цього збережіть налаштування."
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Натисніть «З’єднати з хабом», а потім протягом 60 секунд натисніть кнопку дії на нижній частині хаба. Після цього збережіть налаштування.",
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Якщо видалити пристрій із хаба, поки адаптер підключено, його об’єкти видаляються разом із налаштуваннями, як-от історія та кімната. Вимкнено: вони зберігаються й позначаються як недоступні."
 }

@@ -35,8 +35,11 @@ export interface SessionHost {
     now(): number;
     /** Adapter log. */
     readonly log: Pick<ioBroker.Logger, 'debug' | 'info' | 'warn' | 'error'>;
-    /** Writes a validated hub snapshot to objects and states. */
-    sync(home: HubHome): Promise<void>;
+    /**
+     * Writes a validated hub snapshot to objects and states. `removed` holds the raw IDs of devices
+     * the hub reported as removed before this snapshot was read.
+     */
+    sync(home: HubHome, removed: ReadonlySet<string>): Promise<void>;
     /** Applies one hub event; resolves false when the device is unknown and the hub must be re-read. */
     apply(event: AppliedEvent): Promise<boolean>;
     /** Mirrors the connection state into `info.connection`; must not reject. */
@@ -61,6 +64,8 @@ export class HubSession {
     /** Bumped whenever the event stream is (re)opened or closed; messages of older streams are ignored. */
     private stream = 0;
     private lastMessageAt = 0;
+    /** Devices the hub reported as removed; kept until a snapshot read after the report is written. */
+    private readonly removed = new Set<string>();
     private up = false;
     private upSince = 0;
     private backoffMs: number | undefined;
@@ -200,11 +205,16 @@ export class HubSession {
     }
 
     private async read(client: Client): Promise<void> {
+        // Taken before the read: a report that arrives during it is checked against the next snapshot.
+        const removed = new Set(this.removed);
         const raw = await withDeadline(client.home(), DEADLINE_MS, 'Reading the hub', this.host.timers);
         if (this.stopped) {
             return;
         }
-        await this.host.sync(parseHome(raw));
+        await this.host.sync(parseHome(raw), removed);
+        for (const id of removed) {
+            this.removed.delete(id);
+        }
     }
 
     /**
@@ -237,6 +247,9 @@ export class HubSession {
         }
         const event = parseEvent(raw);
         if (event.kind === 'reload') {
+            if (event.removed !== undefined) {
+                this.removed.add(event.removed);
+            }
             this.scheduleReload();
         } else if (event.kind !== 'other') {
             this.serial(async () => this.stopped || this.host.apply(event)).then(

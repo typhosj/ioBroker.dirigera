@@ -1,5 +1,6 @@
 {
     "Create diagnostics file": "Diagnose-Datei erstellen",
+    "Delete objects of removed devices": "Objekte entfernter Geräte löschen",
     "Find hub": "Hub suchen",
     "For bug reports: creates a copy of the hub data with names replaced and pairing codes, serial numbers and user data removed. Look through the file before you post it. You find it in the admin menu under Files, in the folder of this instance (e.g. dirigera.0) → diagnostics.json. Delete it there after downloading.": "Für Fehlerberichte: erstellt eine Kopie der Hub-Daten, in der Namen ersetzt und Kopplungscodes, Seriennummern und Benutzerdaten entfernt sind. Vor dem Posten bitte durchsehen. Die Datei liegt danach im Admin-Menü unter Dateien, im Ordner dieser Instanz (z. B. dirigera.0) → diagnostics.json. Nach dem Herunterladen bitte dort löschen.",
     "Hub IP address": "IP-Adresse des Hubs",
@@ -7,5 +8,6 @@
     "Not paired yet": "Noch nicht gekoppelt",
     "Pair with hub": "Mit Hub koppeln",
     "Paired": "Gekoppelt",
-    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "„Mit Hub koppeln“ drücken, dann innerhalb von 60 Sekunden die Taste an der Unterseite des Hubs drücken. Danach die Einstellungen speichern."
+    "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "„Mit Hub koppeln“ drücken, dann innerhalb von 60 Sekunden die Taste an der Unterseite des Hubs drücken. Danach die Einstellungen speichern.",
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Wenn Sie ein Gerät vom Hub entfernen, während der Adapter verbunden ist, werden seine Objekte gelöscht, samt Einstellungen wie Historie und Raum. Aus: Sie bleiben erhalten und werden als nicht erreichbar markiert."
 }

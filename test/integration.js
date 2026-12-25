@@ -131,6 +131,70 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('deleting removed devices', getHarness => {
+            let hub;
+            let home;
+            before(async () => {
+                home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+                // IDs that start like the removed one: a delete by prefix would take them along.
+                for (const id of ['gone_1', 'gone_10', 'gone_1-b', 'silent_1']) {
+                    home.devices.push({ ...home.devices[0], id });
+                }
+                hub = await startMockHub(home, TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('deletes a device only when the hub reported it and no longer lists it', async function () {
+                this.timeout(90_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('dirigera', {
+                    native: { host: '127.0.0.1', token: TOKEN, removeDeletedDevices: true },
+                });
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
+                const read = id => call(harness.states.getState.bind(harness.states), `dirigera.0.${id}`);
+                const object = id => call(harness.objects.getObject.bind(harness.objects), `dirigera.0.${id}`);
+                const remove = id => {
+                    home.devices = home.devices.filter(d => d.id !== id);
+                };
+                const unreachable = id => waitFor(() => read(`devices.${id}.unreachable`), s => s && s.val === true && s.ack === true, 10_000);
+                await waitFor(() => read('info.connection'), s => s && s.val === true, 20_000);
+
+                // An empty list proves nothing, even with an event.
+                const devices = home.devices;
+                home.devices = [];
+                hub.emit({ type: 'deviceRemoved', data: { id: LIGHT } });
+                await unreachable(LIGHT);
+                expect(await object(`devices.${LIGHT}`)).to.not.equal(null);
+                home.devices = devices;
+                hub.emit({ type: 'deviceAdded', data: { id: LIGHT } });
+                await waitFor(() => read(`devices.${LIGHT}.unreachable`), s => s && s.val === false, 10_000);
+
+                // One device leaves with an event, one without; an event names a device still listed.
+                remove('gone_1');
+                remove('silent_1');
+                hub.emit({ type: 'deviceRemoved', data: { id: BLINDS } });
+                hub.emit({ type: 'deviceRemoved', data: { id: 'gone_1' } });
+                await waitFor(() => object('devices.gone_1'), o => !o, 10_000);
+                await unreachable('silent_1');
+                expect(await object('devices.gone_1.info')).to.equal(null);
+                expect(await object('devices.gone_1.lightLevel')).to.equal(null);
+                expect(await object('devices.gone_1.unreachable')).to.equal(null);
+                for (const id of ['silent_1', 'gone_10', 'gone_1-b', BLINDS, WATER]) {
+                    expect(await object(`devices.${id}`), id).to.not.equal(null);
+                    expect(await object(`devices.${id}.unreachable`), id).to.not.equal(null);
+                }
+
+                // Paired again: the objects come back and take commands.
+                home.devices.push({ ...home.devices[0], id: 'gone_1' });
+                hub.emit({ type: 'deviceAdded', data: { id: 'gone_1' } });
+                await waitFor(() => read('devices.gone_1.unreachable'), s => s && s.val === false, 10_000);
+                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.gone_1.lightLevel', { val: 33, ack: false });
+                await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes('gone_1')), x => x, 10_000);
+            });
+        });
+
         suite('command failures', getHarness => {
             let hub;
             let home;

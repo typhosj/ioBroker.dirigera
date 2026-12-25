@@ -83,7 +83,7 @@ class Dirigera extends utils.Adapter {
                 timers: this.timers,
                 now: () => Date.now(),
                 log: this.log,
-                sync: home => this.sync(home),
+                sync: (home, removed) => this.sync(home, removed),
                 apply: event => this.apply(event),
                 connected: value => this.setConnected(value),
             },
@@ -179,7 +179,7 @@ class Dirigera extends utils.Adapter {
         }
     }
 
-    private async sync(home: HubHome): Promise<void> {
+    private async sync(home: HubHome, removed: ReadonlySet<string>): Promise<void> {
         if (home.skipped > 0) {
             this.log.debug(`Skipped ${home.skipped} malformed entries in the hub answer.`);
         }
@@ -194,6 +194,7 @@ class Dirigera extends utils.Adapter {
             await this.ensureDevice(oid, device);
             await this.writeDevice(oid, device, stateValues(device.deviceType, device.attributes));
         }
+        await this.deleteRemoved(home, removed);
         await this.markMissing(present);
         const gone = new Set(this.scenes.keys());
         this.scenes.clear();
@@ -223,7 +224,42 @@ class Dirigera extends utils.Adapter {
         }
     }
 
-    // Devices this instance knows (in memory or as objects) but the hub no longer lists: unreachable, never deleted.
+    // Opt-in. Deletes a device only when the hub reported it as removed and the snapshot read afterwards
+    // does not list it: a missing entry alone may be an incomplete answer.
+    // Known limit: a device removed while the adapter was not connected is not reported, so it is kept.
+    private async deleteRemoved(home: HubHome, removed: ReadonlySet<string>): Promise<void> {
+        if (this.config.removeDeletedDevices !== true || !home.listed) {
+            return;
+        }
+        for (const id of removed) {
+            if (home.listed.has(id)) {
+                continue;
+            }
+            const oid = objectId(id);
+            const base = `devices.${oid}`;
+            const object = await this.getObjectAsync(base);
+            if (object?.type !== 'device' || object.native?.id !== id) {
+                continue;
+            }
+            const device = this.devices.get(oid);
+            await this.delObjectAsync(base, { recursive: true });
+            // js-controller skips objects marked dontDelete and still reports success.
+            if (await this.getObjectAsync(base)) {
+                this.log.warn(`${base} could not be deleted; it is protected.`);
+                continue;
+            }
+            for (const stateId of [...this.subscribed].filter(s => s.startsWith(`${base}.`))) {
+                this.subscribed.delete(stateId);
+                await this.unsubscribeStatesAsync(stateId);
+            }
+            this.devices.delete(oid);
+            this.objectIds.delete(id);
+            this.created.delete(oid);
+            this.log.info(`Device "${device ? displayName(device) : oid}" was removed from the hub. Deleted ${base}.`);
+        }
+    }
+
+    // Devices this instance knows (in memory or as objects) but the hub no longer lists: unreachable, not deleted here.
     private async markMissing(present: Set<string>): Promise<void> {
         const prefix = `${this.namespace}.devices.`;
         const known = new Set(this.devices.keys());

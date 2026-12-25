@@ -73,6 +73,21 @@ describe('parseHome', () => {
         expect(parseHome({ hub, devices: [hub] }).devices).to.have.length(1);
     });
 
+    it('lists the IDs of malformed devices too, so they do not count as gone', () => {
+        const home = parseHome({
+            hub: { id: 'h_1' },
+            devices: [{ id: 'broken_1' }, { id: 'ok_1', deviceType: 'light' }],
+        });
+        expect([...(home.listed ?? [])]).to.deep.equal(['h_1', 'broken_1', 'ok_1']);
+    });
+
+    it('lists nothing when the answer cannot prove that a device is gone', () => {
+        const ok = { id: 'ok_1', deviceType: 'light' };
+        for (const devices of [[], [ok, null], [ok, { id: '' }], [ok, { id: 7 }], [ok, { deviceType: 'light' }]]) {
+            expect(parseHome({ hub: { id: 'h_1' }, devices }).listed, JSON.stringify(devices)).to.equal(undefined);
+        }
+    });
+
     it('rejects an answer without a device list', () => {
         expect(() => parseHome({})).to.throw('Hub answer has no device list');
         expect(() => parseHome(null)).to.throw('Hub answer has no device list');
@@ -480,7 +495,6 @@ describe('parseEvent', () => {
     it('asks for a reload on structural changes', () => {
         for (const type of [
             'deviceAdded',
-            'deviceRemoved',
             'deviceConfigurationChanged',
             'sceneCreated',
             'sceneUpdated',
@@ -490,6 +504,16 @@ describe('parseEvent', () => {
             'roomDeleted',
         ]) {
             expect(parseEvent({ ...envelope, type, data: { id: 'x' } }), type).to.deep.equal({ kind: 'reload' });
+        }
+    });
+
+    it('names the removed device in either known format, and only a usable ID', () => {
+        const type = 'deviceRemoved';
+        for (const raw of [{ data: { id: 'x_1' } }, { removedDeviceId: { id: 'x_1', type: 'light' } }]) {
+            expect(parseEvent({ ...envelope, type, ...raw })).to.deep.equal({ kind: 'reload', removed: 'x_1' });
+        }
+        for (const raw of [{}, { data: null }, { data: 'x_1' }, { data: { id: '' } }, { removedDeviceId: { id: 7 } }]) {
+            expect(parseEvent({ ...envelope, type, ...raw }), JSON.stringify(raw)).to.deep.equal({ kind: 'reload' });
         }
     });
 

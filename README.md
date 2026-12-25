@@ -52,8 +52,11 @@ The STYRBAR has one `lastPress` for all four buttons: the hub reports that a but
 not which one. The BILRESA with two buttons appears as one device per button, each with its own
 `lastPress`.
 
-Devices removed from the hub are not deleted: `unreachable` turns true. Delete their objects by
-hand if they are gone for good.
+Devices removed from the hub are not deleted by default: `unreachable` turns true. Delete their
+objects by hand if they are gone for good, or turn on **Delete objects of removed devices** in the
+instance settings. The adapter then deletes the objects of a device, including settings such as
+history and room, when the hub reports its removal and no longer lists it. Devices removed while the
+adapter was not connected, and scenes, still have to be deleted by hand.
 
 ## Reporting problems
 
@@ -76,6 +79,7 @@ kWh, and which remotes report button presses.
 
 ### **WORK IN PROGRESS**
 
+- (typhosj) New option, off by default: delete the objects of a device when it is removed from the hub (#13)
 - (typhosj) The settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)
 
 ### 0.1.3 (2026-12-20)
