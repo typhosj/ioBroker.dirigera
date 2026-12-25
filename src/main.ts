@@ -10,6 +10,7 @@ import {
     infoValues,
     isRecord,
     objectId,
+    planDeletion,
     stateDefs,
     stateValues,
     toCommand,
@@ -242,11 +243,17 @@ class Dirigera extends utils.Adapter {
                 continue;
             }
             const device = this.devices.get(oid);
-            await this.delObjectAsync(base, { recursive: true });
-            // js-controller skips objects marked dontDelete and still reports success.
-            if (await this.getObjectAsync(base)) {
-                this.log.warn(`${base} could not be deleted; it is protected.`);
+            // Not the recursive delete of js-controller: it takes the device object first and deletes
+            // around objects marked dontDelete.
+            const fullId = `${this.namespace}.${base}`;
+            const children = await this.getObjectListAsync({ startkey: `${fullId}.`, endkey: `${fullId}.\u9999` });
+            const plan = planDeletion(fullId, object, children.rows);
+            if ('protectedId' in plan) {
+                this.log.warn(`${base} was not deleted: ${plan.protectedId} is protected (dontDelete).`);
                 continue;
+            }
+            for (const target of plan.ids) {
+                await this.delObjectAsync(target);
             }
             for (const stateId of [...this.subscribed].filter(s => s.startsWith(`${base}.`))) {
                 this.subscribed.delete(stateId);

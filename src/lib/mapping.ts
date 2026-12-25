@@ -826,6 +826,36 @@ export function parseEvent(raw: unknown): HubEvent {
     return { kind: 'other' };
 }
 
+/** Object as listed by the database; `value` may be missing. */
+interface ObjectRow {
+    /** Full object ID. */
+    id: string;
+    /** The object. */
+    value: unknown;
+}
+
+function isProtected(object: unknown): boolean {
+    return isRecord(object) && isRecord(object.common) && object.common.dontDelete === true;
+}
+
+/**
+ * Plans the deletion of a device: all of its objects, or none when one of them is protected. The
+ * device object comes last, so a deletion that failed half-way finds it again and is repeated.
+ *
+ * @param base Full ID of the device object.
+ * @param device The device object.
+ * @param children All objects below it.
+ */
+export function planDeletion(
+    base: string,
+    device: unknown,
+    children: readonly ObjectRow[],
+): { ids: string[] } | { protectedId: string } {
+    const rows = [...children, { id: base, value: device }];
+    const locked = rows.find(row => isProtected(row.value));
+    return locked ? { protectedId: locked.id } : { ids: rows.map(row => row.id) };
+}
+
 /**
  * Merges a device change into a validated device and returns a new device; the input is not modified.
  * Fields the change does not carry keep their old value.

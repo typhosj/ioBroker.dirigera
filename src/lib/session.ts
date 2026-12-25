@@ -15,6 +15,8 @@ export const DEADLINE_MS = 10_000;
 export const ALIVE_WINDOW_MS = 75_000;
 export const ALIVE_CHECK_MS = 15_000;
 export const RELOAD_DEBOUNCE_MS = 2_000;
+/** Hub reads that check a reported removal in a row while the answers do not confirm it. */
+export const REMOVAL_CHECKS = 3;
 /** A longer pause between two messages means at least one missed pong: events may have been lost. */
 export const EVENT_GAP_MS = 45_000;
 
@@ -64,8 +66,8 @@ export class HubSession {
     /** Bumped whenever the event stream is (re)opened or closed; messages of older streams are ignored. */
     private stream = 0;
     private lastMessageAt = 0;
-    /** Devices the hub reported as removed; kept until a snapshot read after the report is written. */
-    private readonly removed = new Set<string>();
+    /** Devices the hub reported as removed → checks left to confirm it; see `settleRemovals`. */
+    private readonly removed = new Map<string, number>();
     private up = false;
     private upSince = 0;
     private backoffMs: number | undefined;
@@ -206,14 +208,35 @@ export class HubSession {
 
     private async read(client: Client): Promise<void> {
         // Taken before the read: a report that arrives during it is checked against the next snapshot.
-        const removed = new Set(this.removed);
+        const removed = new Set(this.removed.keys());
         const raw = await withDeadline(client.home(), DEADLINE_MS, 'Reading the hub', this.host.timers);
         if (this.stopped) {
             return;
         }
-        await this.host.sync(parseHome(raw), removed);
-        for (const id of removed) {
-            this.removed.delete(id);
+        const home = parseHome(raw);
+        await this.host.sync(home, removed);
+        this.settleRemovals(home, removed);
+    }
+
+    /**
+     * Drops the reports a written snapshot settled; the others trigger a limited number of re-reads.
+     * A device still listed after those stays: its report is dropped, or it could delete the device
+     * much later. An inconclusive answer never drops a report.
+     *
+     * @param home Snapshot that was written.
+     * @param checked Reports passed along with it.
+     */
+    private settleRemovals(home: HubHome, checked: ReadonlySet<string>): void {
+        for (const id of checked) {
+            const left = (this.removed.get(id) ?? 0) - 1;
+            if (home.listed && (left <= 0 || !home.listed.has(id))) {
+                this.removed.delete(id);
+                continue;
+            }
+            this.removed.set(id, left);
+            if (left > 0) {
+                this.scheduleReload();
+            }
         }
     }
 
@@ -248,7 +271,7 @@ export class HubSession {
         const event = parseEvent(raw);
         if (event.kind === 'reload') {
             if (event.removed !== undefined) {
-                this.removed.add(event.removed);
+                this.removed.set(event.removed, REMOVAL_CHECKS);
             }
             this.scheduleReload();
         } else if (event.kind !== 'other') {

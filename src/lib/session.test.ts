@@ -8,11 +8,13 @@ import {
     EVENT_GAP_MS,
     HubSession,
     RELOAD_DEBOUNCE_MS,
+    REMOVAL_CHECKS,
     type AppliedEvent,
     type SessionHost,
 } from './session';
 
-const HOME = { devices: [] };
+const HOME = { devices: [{ id: 'light_1', deviceType: 'light' }] };
+const GONE = { id: 'gone_1', deviceType: 'light' };
 const LIGHT = 'light_1';
 const MINUTE = 60_000;
 
@@ -213,6 +215,46 @@ describe('HubSession', () => {
             client.homeResult = () => Promise.resolve(HOME);
             await clock.tickAsync(MINUTE);
             expect(removals).to.deep.equal([[], ['gone_1']]);
+        });
+
+        it('checks a removal again when the first answer proves nothing or still lists the device', async () => {
+            for (const devices of [[], [...HOME.devices, {}], [...HOME.devices, GONE]]) {
+                removals = [];
+                await session.start();
+                client.homeResult = () => Promise.resolve({ devices });
+                client.emit(REMOVED);
+                await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+                client.homeResult = () => Promise.resolve(HOME);
+                await clock.tickAsync(RELOAD_DEBOUNCE_MS * 5);
+                expect(removals, JSON.stringify(devices)).to.deep.equal([[], ['gone_1'], ['gone_1']]);
+            }
+        });
+
+        it('forgets a removal when the hub keeps listing the device, so a later one is not deleted by it', async () => {
+            await session.start();
+            client.homeResult = () => Promise.resolve({ devices: [...HOME.devices, GONE] });
+            client.emit(REMOVED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS * 10);
+            expect(removals).to.deep.equal([[], ...Array.from({ length: REMOVAL_CHECKS }, () => ['gone_1'])]);
+            client.homeResult = () => Promise.resolve(HOME);
+            client.emit(DEVICE_ADDED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(removals.at(-1)).to.deep.equal([]);
+        });
+
+        it('keeps a removal while no answer is conclusive, without re-reading the hub forever', async () => {
+            await session.start();
+            client.homeResult = () => Promise.resolve({ devices: [] });
+            client.emit(REMOVED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS * 10);
+            expect(removals).to.have.length(1 + REMOVAL_CHECKS);
+            client.homeResult = () => Promise.resolve(HOME);
+            client.emit(DEVICE_ADDED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(removals.at(-1)).to.deep.equal(['gone_1']);
+            client.emit(DEVICE_ADDED);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(removals.at(-1)).to.deep.equal([]);
         });
 
         it('applies events strictly in arrival order, even when one takes longer', async () => {

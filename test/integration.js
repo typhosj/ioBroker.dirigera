@@ -137,7 +137,7 @@ tests.integration(path.join(__dirname, '..'), {
             before(async () => {
                 home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
                 // IDs that start like the removed one: a delete by prefix would take them along.
-                for (const id of ['gone_1', 'gone_10', 'gone_1-b', 'silent_1']) {
+                for (const id of ['gone_1', 'gone_10', 'gone_1-b', 'silent_1', 'locked_1', 'locked_2']) {
                     home.devices.push({ ...home.devices[0], id });
                 }
                 hub = await startMockHub(home, TOKEN);
@@ -184,6 +184,24 @@ tests.integration(path.join(__dirname, '..'), {
                 for (const id of ['silent_1', 'gone_10', 'gone_1-b', BLINDS, WATER]) {
                     expect(await object(`devices.${id}`), id).to.not.equal(null);
                     expect(await object(`devices.${id}.unreachable`), id).to.not.equal(null);
+                }
+
+                // A protected object, the device itself or one below it, keeps the whole device.
+                const locked = ['devices.locked_1', 'devices.locked_2.lightLevel'];
+                for (const id of locked) {
+                    const obj = await object(id);
+                    obj.common.dontDelete = true;
+                    await call(harness.objects.setObject.bind(harness.objects), `dirigera.0.${id}`, obj);
+                }
+                for (const id of ['locked_1', 'locked_2']) {
+                    remove(id);
+                    hub.emit({ type: 'deviceRemoved', data: { id } });
+                }
+                for (const id of ['locked_1', 'locked_2']) {
+                    await unreachable(id);
+                    for (const part of ['', '.info', '.isOn', '.lightLevel', '.unreachable']) {
+                        expect(await object(`devices.${id}${part}`), id + part).to.not.equal(null);
+                    }
                 }
 
                 // Paired again: the objects come back and take commands.

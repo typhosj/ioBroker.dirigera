@@ -13,6 +13,7 @@ import {
     parseDevice,
     parseEvent,
     parseHome,
+    planDeletion,
     stateDefs,
     stateValues,
     toCommand,
@@ -436,6 +437,25 @@ const envelope = {
     specversion: '1.1.0',
     source: 'urn:com:ikea:homesmart:iotc:zigbee',
 };
+
+describe('planDeletion', () => {
+    const base = 'dirigera.0.devices.x_1';
+    const child = { id: `${base}.isOn`, value: { common: {} } };
+
+    it('deletes the device object last, so an aborted deletion can be repeated', () => {
+        const rows = [{ id: `${base}.info`, value: null }, child];
+        expect(planDeletion(base, { common: {} }, rows)).to.deep.equal({ ids: [`${base}.info`, `${base}.isOn`, base] });
+        expect(planDeletion(base, {}, [])).to.deep.equal({ ids: [base] });
+    });
+
+    it('deletes nothing when the device or one of its objects is protected', () => {
+        const locked = { common: { dontDelete: true } };
+        expect(planDeletion(base, locked, [child])).to.deep.equal({ protectedId: base });
+        expect(planDeletion(base, { common: {} }, [child, { id: `${base}.info`, value: locked }])).to.deep.equal({
+            protectedId: `${base}.info`,
+        });
+    });
+});
 
 describe('parseEvent', () => {
     it('reads a device state change with partial attributes', () => {
