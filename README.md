@@ -77,7 +77,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.2.0 (2026-12-25)
 
 - (typhosj) New option, off by default: delete the objects of a device when it is removed from the hub (#13)
 - (typhosj) The settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.1.3",
+        "version": "0.2.0",
         "news": {
+            "0.2.0": {
+                "en": "New option, off by default: delete the objects of a device when it is removed from the hub (#13)\nThe settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)",
+                "de": "Neue Option, standardmäßig aus: Objekte eines Geräts löschen, wenn es vom Hub entfernt wird (#13)\nDie Einstellungsseite sagt, wo die Diagnosedatei zu finden ist, und die Meldung nach dem Erstellen ist kürzer (#12)",
+                "ru": "Новая опция, по умолчанию выключена: удалять объекты устройства, когда оно удаляется с хаба (#13)\nНа странице настроек указано, где найти файл диагностики, а сообщение после его создания стало короче (#12)",
+                "pt": "Nova opção, desativada por padrão: eliminar os objetos de um dispositivo quando este é removido do hub (#13)\nA página de configurações indica onde encontrar o ficheiro de diagnóstico, e a mensagem após a sua criação é mais curta (#12)",
+                "nl": "Nieuwe optie, standaard uit: de objecten van een apparaat verwijderen wanneer het van de hub wordt verwijderd (#13)\nDe instellingenpagina vermeldt waar het diagnosebestand te vinden is, en de melding na het aanmaken is korter (#12)",
+                "fr": "Nouvelle option, désactivée par défaut : supprimer les objets d'un appareil lorsqu'il est retiré du hub (#13)\nLa page des paramètres indique où trouver le fichier de diagnostic, et le message affiché après sa création est plus court (#12)",
+                "it": "Nuova opzione, disattivata per impostazione predefinita: eliminare gli oggetti di un dispositivo quando viene rimosso dall'hub (#13)\nLa pagina delle impostazioni indica dove trovare il file di diagnostica, e il messaggio dopo la creazione è più breve (#12)",
+                "es": "Nueva opción, desactivada por defecto: eliminar los objetos de un dispositivo cuando se quita del hub (#13)\nLa página de configuración indica dónde encontrar el archivo de diagnóstico, y el mensaje tras crearlo es más corto (#12)",
+                "pl": "Nowa opcja, domyślnie wyłączona: usuwanie obiektów urządzenia, gdy zostanie ono usunięte z huba (#13)\nStrona ustawień podaje, gdzie znaleźć plik diagnostyczny, a komunikat po jego utworzeniu jest krótszy (#12)",
+                "uk": "Нова опція, типово вимкнена: видаляти об’єкти пристрою, коли його видалено з хаба (#13)\nНа сторінці налаштувань указано, де знайти файл діагностики, а повідомлення після його створення стало коротшим (#12)",
+                "zh-cn": "新选项，默认关闭：设备从网关移除时删除其对象 (#13)\n设置页面会说明诊断文件的位置，创建后的提示信息也更简短 (#12)"
+            },
             "0.1.3": {
                 "en": "Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)",
                 "de": "Jedes Tastenereignis vom Hub wird mit vollem Inhalt ins Debug-Log geschrieben, um herauszufinden, wie sich Fernbedienungen mit mehreren Tasten unterscheiden lassen (#5)",
