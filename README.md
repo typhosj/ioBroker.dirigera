@@ -81,9 +81,10 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.3.0 (2026-12-26)
 
-- (typhosj) **Breaking:** products that the hub reports as several devices, such as the GRILLPLATS plug or the TIMMERFLOTTE sensor, are now one device with a new object ID (without `_1`, `_2`). The adapter deletes the old objects, including settings such as history and room; scripts and visualizations need the new IDs (reported in the forum)
+- (typhosj) **Breaking:** Products that the hub reports as several devices, such as GRILLPLATS plugs and TIMMERFLOTTE sensors, are now one device with a new object ID (reported in the forum)
+- (typhosj) The old objects of these devices are deleted, including settings such as history and room; scripts and visualizations need the new IDs
 - (typhosj) Settings page: "Pair with hub" looked like plain text and is now a filled button, and all buttons are aligned on the left (reported in the forum)
 
 ### 0.2.0 (2026-12-25)
@@ -105,10 +106,6 @@ kWh, and which remotes report button presses.
 - (typhosj) The hints in the instance settings use the full width on every screen size
 - (typhosj) The instance settings and their messages are translated correctly into all eleven admin languages
 - (typhosj) Hub IDs with capital letters get object IDs in lower case, so no two differ only in case
-
-### 0.1.0 (2026-12-08)
-
-- (typhosj) Initial release
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
