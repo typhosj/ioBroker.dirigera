@@ -77,6 +77,10 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
+### **WORK IN PROGRESS**
+
+- (typhosj) Settings page: "Pair with hub" looked like plain text and is now a filled button, and all buttons are aligned on the left (reported in the forum)
+
 ### 0.2.0 (2026-12-25)
 
 - (typhosj) New option, off by default: delete the objects of a device when it is removed from the hub (#13)
