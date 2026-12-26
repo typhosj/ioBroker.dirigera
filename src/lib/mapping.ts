@@ -7,6 +7,8 @@ export type Attributes = Record<string, unknown>;
 export interface HubDevice {
     /** Raw hub ID. */
     id: string;
+    /** Shared by the hub devices that are parts of one physical product, '' when absent. */
+    relationId: string;
     /** Hub device type, e.g. `light`. */
     deviceType: string;
     /** User-given name, '' when unset. */
@@ -90,6 +92,7 @@ export function parseDevice(raw: unknown): HubDevice | undefined {
         : [];
     return {
         id: raw.id,
+        relationId: str(raw.relationId),
         deviceType: raw.deviceType,
         customName: cleanName(attributes.customName),
         isReachable: raw.isReachable === true,

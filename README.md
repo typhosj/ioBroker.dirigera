@@ -48,9 +48,13 @@ reports that it accepts them; otherwise they are read-only. A value you write is
 (`ack: true`) when the hub reports it back; a value equal to the current one is confirmed at once,
 without a request to the hub.
 
+The hub reports some products as several devices, for example the GRILLPLATS plug (outlet and energy
+meter) and the TIMMERFLOTTE sensor (temperature and humidity). The adapter joins them to one device.
+A state that several parts have is in a channel per part: a remote with two buttons, such as the
+BILRESA, has `devices.<id>.part1.lastPress` and `devices.<id>.part2.lastPress`.
+
 The STYRBAR has one `lastPress` for all four buttons: the hub reports that a button was pressed, but
-not which one. The BILRESA with two buttons appears as one device per button, each with its own
-`lastPress`.
+not which one.
 
 Devices removed from the hub are not deleted by default: `unreachable` turns true. Delete their
 objects by hand if they are gone for good, or turn on **Delete objects of removed devices** in the
@@ -79,6 +83,7 @@ kWh, and which remotes report button presses.
 
 ### **WORK IN PROGRESS**
 
+- (typhosj) **Breaking:** products that the hub reports as several devices, such as the GRILLPLATS plug or the TIMMERFLOTTE sensor, are now one device with a new object ID (without `_1`, `_2`). The adapter deletes the old objects, including settings such as history and room; scripts and visualizations need the new IDs (reported in the forum)
 - (typhosj) Settings page: "Pair with hub" looked like plain text and is now a filled button, and all buttons are aligned on the left (reported in the forum)
 
 ### 0.2.0 (2026-12-25)

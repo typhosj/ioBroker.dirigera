@@ -6,6 +6,7 @@ const { tests } = require('@iobroker/testing');
 const { startMockHub } = require('./mock-hub');
 
 const DUMP = path.join(os.tmpdir(), 'dirigera.0.json');
+const DUMP_PARTS = path.join(os.tmpdir(), 'dirigera.0.parts.json');
 const TOKEN = 'test-token';
 const LIGHT = '0b1e8c3a-1111-4c1d-9e2f-000000000001_1';
 const BLINDS = '0b1e8c3a-1111-4c1d-9e2f-000000000003_1';
@@ -210,6 +211,91 @@ tests.integration(path.join(__dirname, '..'), {
                 await waitFor(() => read('devices.gone_1.unreachable'), s => s && s.val === false, 10_000);
                 await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.gone_1.lightLevel', { val: 33, ack: false });
                 await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes('gone_1')), x => x, 10_000);
+            });
+        });
+
+        suite('products with several parts', getHarness => {
+            let hub;
+            let home;
+            before(async () => {
+                home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+                const base = home.devices[0];
+                const part = (relationId, n, deviceType, attributes, canReceive = []) => ({
+                    ...base, id: `${relationId}_${n}`, relationId, deviceType, attributes, capabilities: { canSend: [], canReceive },
+                });
+                home.devices.push(
+                    part('plug', 2, 'electricalSensor', { model: 'GRILLPLATS', currentActivePower: 5 }),
+                    part('plug', 1, 'outlet', { model: 'GRILLPLATS', customName: 'Washer', isOn: false }, ['isOn']),
+                    part('relay', 1, 'outlet', { customName: 'Relay', isOn: false }, ['isOn']),
+                    part('relay', 2, 'outlet', { isOn: false }, ['isOn']),
+                    part('remote', 1, 'shortcutController', { customName: 'Remote', batteryPercentage: 80 }),
+                    part('remote', 2, 'shortcutController', {}),
+                    part('kept', 1, 'outlet', { customName: 'Kept', isOn: false }, ['isOn']),
+                );
+                hub = await startMockHub(home, TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('joins them, replaces the objects of 0.2.0, routes commands and events, deletes them as a whole', async function () {
+                this.timeout(90_000);
+                const harness = getHarness();
+                const object = id => call(harness.objects.getObject.bind(harness.objects), `dirigera.0.devices.${id}`);
+                const setObject = (id, obj) => call(harness.objects.setObject.bind(harness.objects), `dirigera.0.devices.${id}`, obj);
+                const read = id => call(harness.states.getState.bind(harness.states), `dirigera.0.${id}`);
+                const write = (id, val) => call(harness.states.setState.bind(harness.states), `dirigera.0.devices.${id}`, { val, ack: false });
+                await harness.changeAdapterConfig('dirigera', {
+                    native: { host: '127.0.0.1', token: TOKEN, removeDeletedDevices: true },
+                });
+                // Objects as 0.2.0 left them; plug_9 is not one of the parts, kept_1 is protected.
+                for (const id of ['plug_1', 'plug_2', 'plug_9', 'kept_1']) {
+                    await setObject(id, { type: 'device', common: { name: id, dontDelete: id === 'kept_1' }, native: { id } });
+                    await setObject(`${id}.isOn`, { type: 'state', common: { name: 'On', type: 'boolean', role: 'switch', read: true, write: true }, native: {} });
+                }
+                // A state that has to move because two parts have it.
+                await setObject('relay.isOn', { type: 'state', common: { name: 'On', type: 'boolean', role: 'switch', read: true, write: true }, native: {} });
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
+                await waitFor(() => read('info.connection'), s => s && s.val === true, 20_000);
+
+                expect((await object('plug')).common.name).to.equal('Washer');
+                expect((await read('devices.plug.currentActivePower')).val).to.equal(5);
+                for (const id of ['plug_1', 'plug_1.isOn', 'plug_2', 'relay.isOn']) {
+                    expect(await object(id), id).to.equal(null);
+                }
+                for (const id of ['plug_9', 'plug_9.isOn', 'kept', 'kept_1', 'kept_1.isOn', 'relay.part2']) {
+                    expect(await object(id), id).to.not.equal(null);
+                }
+
+                await write('plug.isOn', true);
+                await waitFor(() => read('devices.plug.isOn'), s => s && s.val === true && s.ack === true, 10_000);
+                await write('relay.part2.isOn', true);
+                await waitFor(() => read('devices.relay.part2.isOn'), s => s && s.val === true && s.ack === true, 10_000);
+                expect((await read('devices.relay.part1.isOn')).val).to.equal(false);
+                const patched = hub.requests.filter(r => r.method === 'PATCH').map(r => r.url.split('/').pop());
+                expect(patched).to.deep.equal(['plug_1', 'relay_2']);
+
+                hub.emit({ type: 'deviceStateChanged', data: { id: 'plug_2', attributes: { currentActivePower: 9 } } });
+                await waitFor(() => read('devices.plug.currentActivePower'), s => s && s.val === 9, 10_000);
+                hub.emit({ type: 'remotePressEvent', data: { id: 'remote_2', clickPattern: 'longPress' } });
+                await waitFor(() => read('devices.remote.part2.lastPress'), s => s && s.val === 'longPress', 10_000);
+                expect(await read('devices.remote.part1.lastPress')).to.equal(null);
+
+                // Object dump with joined products, for checkObjectStructure.
+                const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
+                fs.writeFileSync(DUMP_PARTS, JSON.stringify(Object.fromEntries(list.rows.map(row => [row.id, row.value])), null, 2));
+
+                // One part is reported and gone, the other still listed: the product stays.
+                home.devices = home.devices.filter(d => d.id !== 'plug_2');
+                hub.emit({ type: 'deviceRemoved', data: { id: 'plug_2' } });
+                await sleep(8_000);
+                expect(await object('plug')).to.not.equal(null);
+                // The hub reports only one of the parts, but lists none.
+                home.devices = home.devices.filter(d => d.relationId !== 'relay');
+                hub.emit({ type: 'deviceRemoved', data: { id: 'relay_2' } });
+                await waitFor(() => object('relay'), o => !o, 10_000);
+                expect(await object('relay.part1.isOn')).to.equal(null);
+                expect(await object('remote')).to.not.equal(null);
             });
         });
 
