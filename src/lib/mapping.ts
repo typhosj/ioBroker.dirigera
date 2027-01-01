@@ -226,6 +226,14 @@ function finite(value: unknown): number | undefined {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** The hub sends temperatures with up to eight decimals. */
+const roundTemperature = {
+    toState: (value: unknown): Scalar | undefined => {
+        const n = finite(value);
+        return n === undefined ? undefined : Number(n.toFixed(2));
+    },
+};
+
 const invertPercent = {
     toState: (value: unknown): Scalar | undefined => {
         const n = finite(value);
@@ -427,11 +435,7 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         name: 'Temperature',
         readRole: 'value.temperature',
         unit: '°C',
-        // The hub sends up to eight decimals.
-        toState: (value: unknown): Scalar | undefined => {
-            const n = finite(value);
-            return n === undefined ? undefined : Number(n.toFixed(2));
-        },
+        ...roundTemperature,
     },
     {
         key: 'currentRH',
@@ -473,6 +477,67 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
             }
             return n === 0 ? 0 : Number((10 ** ((n - 1) / 10000)).toFixed(1));
         },
+    },
+    {
+        key: 'isOn',
+        deviceTypes: ['environmentSensor'],
+        type: 'boolean',
+        name: 'Display',
+        writeRole: 'switch.enable',
+        readRole: 'indicator',
+    },
+    {
+        key: 'thermostatLocalTemperature',
+        deviceTypes: ['thermostat'],
+        type: 'number',
+        name: 'Temperature',
+        readRole: 'value.temperature',
+        unit: '°C',
+        ...roundTemperature,
+    },
+    {
+        key: 'thermostatTemperatureSetPoint',
+        deviceTypes: ['thermostat'],
+        type: 'number',
+        name: 'Target temperature',
+        writeRole: 'level.temperature',
+        readRole: 'value.temperature',
+        unit: '°C',
+        // The hub reports no range; 5 to 35 in steps of 0.5 is what the LILJEBAGGE accepts.
+        min: 5,
+        max: 35,
+        step: 0.5,
+    },
+    {
+        key: 'thermostatKeypadLockout',
+        deviceTypes: ['thermostat'],
+        type: 'boolean',
+        name: 'Keypad lock',
+        writeRole: 'switch.enable',
+        readRole: 'indicator',
+        // Known limit: the hub has five lock levels; true stands for any of them and is sent as the first.
+        toState: (value: unknown): Scalar | undefined =>
+            value === 'noLockout'
+                ? false
+                : typeof value === 'string' && /^lockout[1-5]$/.test(value)
+                  ? true
+                  : undefined,
+        toHub: (value: Scalar): unknown => (value ? 'lockout1' : 'noLockout'),
+    },
+    {
+        key: 'windowOpen',
+        deviceTypes: ['thermostat'],
+        type: 'boolean',
+        name: 'Window open',
+        readRole: 'sensor.window',
+    },
+    {
+        key: 'thermostatCalibrationError',
+        deviceTypes: ['thermostat'],
+        type: 'string',
+        name: 'Calibration error',
+        readRole: 'text',
+        states: { noError: 'noError', mountingError: 'mountingError', needleStuck: 'needleStuck' },
     },
     {
         key: 'isDetected',

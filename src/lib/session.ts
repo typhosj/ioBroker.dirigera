@@ -15,6 +15,8 @@ export const DEADLINE_MS = 10_000;
 export const ALIVE_WINDOW_MS = 75_000;
 export const ALIVE_CHECK_MS = 15_000;
 export const RELOAD_DEBOUNCE_MS = 2_000;
+/** The hub is re-read at least this often, in case it never sent an event. */
+export const RESYNC_MS = 300_000;
 /** Hub reads that check a reported removal in a row while the answers do not confirm it. */
 export const REMOVAL_CHECKS = 3;
 /** A longer pause between two messages means at least one missed pong: events may have been lost. */
@@ -67,6 +69,7 @@ export class HubSession {
     /** Bumped whenever the event stream is (re)opened or closed; messages of older streams are ignored. */
     private stream = 0;
     private lastMessageAt = 0;
+    private lastReadAt = 0;
     /** Devices the hub reported as removed → checks left to confirm it; see `settleRemovals`. */
     private readonly removed = new Map<string, number>();
     private up = false;
@@ -208,6 +211,7 @@ export class HubSession {
     }
 
     private async read(client: Client): Promise<void> {
+        this.lastReadAt = this.host.now();
         // Taken before the read: a report that arrives during it is checked against the next snapshot.
         const removed = new Set(this.removed.keys());
         const raw = await withDeadline(client.home(), DEADLINE_MS, 'Reading the hub', this.host.timers);
@@ -334,9 +338,16 @@ export class HubSession {
     }
 
     // A silent stream may have lost events: re-open it and re-read the hub. Only a failed read is connection loss.
+    // On a live stream the hub is still re-read every RESYNC_MS: it may never have sent an event.
     private checkAlive(): void {
         const client = this.client;
-        if (!client || !this.up || this.host.now() - this.lastMessageAt <= ALIVE_WINDOW_MS) {
+        if (!client || !this.up) {
+            return;
+        }
+        if (this.host.now() - this.lastMessageAt <= ALIVE_WINDOW_MS) {
+            if (this.host.now() - this.lastReadAt >= RESYNC_MS) {
+                void this.reload();
+            }
             return;
         }
         const text = `No message from the hub for ${ALIVE_WINDOW_MS / 1000} s. Re-opening the event stream and re-reading the hub.`;

@@ -36,6 +36,7 @@ export const ID = {
     electrical: '0b1e8c3a-1111-4c1d-9e2f-00000000000b_1',
     controller: '0b1e8c3a-1111-4c1d-9e2f-00000000000c_1',
     repeater: '0b1e8c3a-1111-4c1d-9e2f-00000000000d_1',
+    thermostat: '0b1e8c3a-1111-4c1d-9e2f-00000000000e_1',
 } as const;
 
 describe('parseHome', () => {
@@ -282,6 +283,63 @@ describe('stateDefs', () => {
         }
     });
 
+    it('maps the radiator thermostat', () => {
+        const defs = defsByKey(ID.thermostat);
+        expect(defs.thermostatLocalTemperature).to.deep.include({
+            role: 'value.temperature',
+            unit: '°C',
+            write: false,
+        });
+        expect(defs.thermostatTemperatureSetPoint).to.deep.include({
+            role: 'level.temperature',
+            unit: '°C',
+            write: true,
+            min: 5,
+            max: 35,
+            step: 0.5,
+        });
+        expect(defs.thermostatKeypadLockout).to.deep.include({ type: 'boolean', role: 'switch.enable', write: true });
+        expect(defs.windowOpen).to.deep.include({ type: 'boolean', role: 'sensor.window', write: false });
+        expect(defs.thermostatCalibrationError).to.deep.include({ type: 'string', role: 'text', write: false });
+        expect(defs.batteryPercentage).to.deep.include({ role: 'value.battery' });
+        const thermostat = device(ID.thermostat);
+        expect(Object.fromEntries(stateValues(thermostat.deviceType, thermostat.attributes))).to.deep.equal({
+            thermostatLocalTemperature: 18.6,
+            thermostatTemperatureSetPoint: 15,
+            thermostatKeypadLockout: false,
+            windowOpen: false,
+            thermostatCalibrationError: 'noError',
+            batteryPercentage: 50,
+        });
+    });
+
+    it('reads every known keypad lockout and drops unknown ones', () => {
+        const read = (value: unknown): unknown =>
+            stateValues('thermostat', { thermostatKeypadLockout: value }).get('thermostatKeypadLockout');
+        expect(read('noLockout')).to.equal(false);
+        for (const level of [1, 2, 3, 4, 5]) {
+            expect(read(`lockout${level}`)).to.equal(true);
+        }
+        for (const raw of ['lockout0', 'lockout6', '', 'xlockout1', null, undefined, true, 1, {}]) {
+            expect(read(raw), JSON.stringify(raw)).to.equal(undefined);
+        }
+    });
+
+    it('makes the display of an environment sensor switchable only when the hub accepts it', () => {
+        const defs = (canReceive: string[], attributes: object): Record<string, ioBroker.StateCommon> => {
+            const sensor = parseDevice({
+                id: 'a_1',
+                deviceType: 'environmentSensor',
+                attributes,
+                capabilities: { canReceive },
+            }) as HubDevice;
+            return Object.fromEntries(stateDefs(sensor).map(d => [d.key, d.common]));
+        };
+        expect(defs(['isOn'], { isOn: true }).isOn).to.deep.include({ role: 'switch.enable', write: true });
+        expect(defs([], { isOn: true }).isOn).to.deep.include({ role: 'indicator', write: false });
+        expect(defs(['isOn'], {}).isOn).to.equal(undefined);
+    });
+
     it('maps sensors and never the Matter pairing secrets', () => {
         const env = defsByKey(ID.environment);
         expect(env.currentTemperature).to.deep.include({ role: 'value.temperature', unit: '°C' });
@@ -450,6 +508,38 @@ describe('toCommand', () => {
             attributes: { blindsTargetLevel: 100 },
         });
         expect(toCommand(device(ID.purifier), 'fanMode', 4)).to.deep.include({ attributes: { fanMode: 'high' } });
+    });
+
+    it('sends thermostat commands within 5 to 35 °C in steps of 0.5', () => {
+        const send = (value: unknown): unknown =>
+            toCommand(device(ID.thermostat), 'thermostatTemperatureSetPoint', value);
+        const cases = [
+            [5, 5],
+            [35, 35],
+            [21.3, 21.5],
+            [21.2, 21],
+            [4.9, 5],
+            [-1, 5],
+            [35.1, 35],
+        ];
+        for (const [value, sent] of cases) {
+            expect(send(value), String(value)).to.deep.include({
+                ok: true,
+                attributes: { thermostatTemperatureSetPoint: sent },
+            });
+        }
+        for (const value of ['21', null, undefined, NaN, Infinity, true]) {
+            expect(send(value), String(value)).to.deep.include({ ok: false });
+        }
+        expect(send(15)).to.deep.include({ unchanged: true });
+        expect(toCommand(device(ID.thermostat), 'windowOpen', true)).to.deep.include({ ok: false });
+    });
+
+    it('locks and unlocks the thermostat keypad', () => {
+        const send = (value: unknown): unknown => toCommand(device(ID.thermostat), 'thermostatKeypadLockout', value);
+        expect(send(true)).to.deep.include({ attributes: { thermostatKeypadLockout: 'lockout1' }, unchanged: false });
+        expect(send(false)).to.deep.include({ attributes: { thermostatKeypadLockout: 'noLockout' }, unchanged: true });
+        expect(send('lockout1')).to.deep.include({ ok: false });
     });
 
     it('accepts only defined integer fan codes', () => {

@@ -375,6 +375,48 @@
             "deviceSet": [],
             "remoteLinks": [],
             "isHidden": false
+        },
+        {
+            "id": "0b1e8c3a-1111-4c1d-9e2f-00000000000e_1",
+            "type": "unknown",
+            "deviceType": "thermostat",
+            "createdAt": "2026-12-01T12:00:00.000Z",
+            "isReachable": true,
+            "lastSeen": "2026-12-08T08:59:00.000Z",
+            "attributes": {
+                "customName": "Bathroom radiator",
+                "model": "LILJEBAGGE radiator thermostat",
+                "manufacturer": "IKEA of Sweden",
+                "productCode": "E2497",
+                "firmwareVersion": "1.1.6",
+                "hardwareVersion": "P2.3",
+                "serialNumber": "THERMO777",
+                "thermostatLocalTemperature": 18.6,
+                "thermostatTemperatureSetPoint": 15,
+                "thermostatActivePreset": "",
+                "thermostatActiveSchedule": "",
+                "thermostatKeypadLockout": "noLockout",
+                "thermostatTemperatureDisplayMode": "celsius",
+                "thermostatCalibrationStatus": "calibrated",
+                "thermostatCalibrationError": "noError",
+                "windowOpen": false,
+                "batteryPercentage": 50,
+                "otaStatus": "upToDate"
+            },
+            "capabilities": {
+                "canSend": [],
+                "canReceive": [
+                    "thermostatTemperatureSetPoint",
+                    "thermostatKeypadLockout",
+                    "thermostatTemperatureDisplayMode",
+                    "thermostatCalibrationStatus",
+                    "customName",
+                    "windowOpen"
+                ]
+            },
+            "deviceSet": [],
+            "remoteLinks": [],
+            "isHidden": false
         }
     ],
     "users": [

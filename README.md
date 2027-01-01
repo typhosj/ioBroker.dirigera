@@ -49,13 +49,16 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 | `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on |
 | `devices.<id>.filterAlarmStatus`, `filterElapsedTime`, `filterLifetime` | Air purifier filter: replace indicator, minutes used, minutes of lifetime |
 | `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors (`currentPM25` also on air purifiers) |
+| `devices.<id>.isOn` | Air quality sensors with a display (ALPSTUGA): display on and off |
 | `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors (`illuminance` in lux) |
+| `devices.<id>.thermostatTemperatureSetPoint`, `thermostatLocalTemperature` | Radiator thermostat (LILJEBAGGE): target temperature, 5 to 35 °C in steps of 0.5, and measured temperature |
+| `devices.<id>.thermostatKeypadLockout`, `windowOpen`, `thermostatCalibrationError` | Radiator thermostat: button lock, open window, calibration error |
 | `devices.<id>.batteryPercentage` | Battery |
 | `devices.<id>.lastPress` | Remote: `singlePress`, `doublePress`, `longPress` (written on every press) |
 | `scenes.<id>.trigger` | Write `true` to run the scene |
 
-Switches, levels, colours, the fan mode, child lock and status light are writable where the device
-reports that it accepts them; otherwise they are read-only. A value you write is confirmed
+Switches, levels, colours, the fan mode, the target temperature, child lock, button lock and status
+light are writable where the device reports that it accepts them; otherwise they are read-only. A value you write is confirmed
 (`ack: true`) when the hub reports it back; a value equal to the current one is confirmed at once,
 without a request to the hub.
 
@@ -63,6 +66,8 @@ The hub reports some products as several devices, for example the GRILLPLATS plu
 meter) and the TIMMERFLOTTE sensor (temperature and humidity). The adapter joins them to one device.
 A state that several parts have is in a channel per part: a remote with two buttons, such as the
 BILRESA, has `devices.<id>.part1.lastPress` and `devices.<id>.part2.lastPress`.
+
+The LILJEBAGGE cannot be turned off through the hub, and the hub does not report whether it is heating.
 
 The STYRBAR has one `lastPress` for all four buttons: the hub reports that a button was pressed, but
 not which one.
@@ -111,6 +116,9 @@ kWh, and which remotes report button presses.
 ### **WORK IN PROGRESS**
 
 - (typhosj) Illuminance is converted to lux; until now the state had the much higher logarithmic value of the hub. Scripts, rules and visualizations with a threshold need a new one
+- (typhosj) Support for radiator thermostats (LILJEBAGGE)
+- (typhosj) The display of the ALPSTUGA can be turned on and off
+- (typhosj) The adapter reads all values from the hub every 5 minutes, in case the hub did not report a change
 
 ### 0.6.0 (2026-12-29)
 

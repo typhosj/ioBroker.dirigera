@@ -9,6 +9,7 @@ import {
     HubSession,
     RELOAD_DEBOUNCE_MS,
     REMOVAL_CHECKS,
+    RESYNC_MS,
     type AppliedEvent,
     type SessionHost,
 } from './session';
@@ -438,6 +439,36 @@ describe('HubSession', () => {
             await failOnce(); // held for 100 s: a new outage
             expect(logs.error).to.have.length(2);
             expect(logs.error[1]).to.include('Retrying in 30 s');
+        });
+    });
+
+    describe('regular re-read', () => {
+        // Lets time pass on a live stream: a pong every 30 s.
+        async function live(ms: number): Promise<void> {
+            for (let passed = 0; passed < ms; passed += MINUTE / 2) {
+                await clock.tickAsync(MINUTE / 2);
+                client.emit(PONG);
+            }
+        }
+
+        it('reads the hub again every 5 minutes although the event stream is alive', async () => {
+            await session.start();
+            await live(RESYNC_MS - MINUTE);
+            expect(client.count('home')).to.equal(1);
+            await live(MINUTE + ALIVE_CHECK_MS);
+            expect(client.count('home')).to.equal(2);
+            await live(RESYNC_MS + MINUTE);
+            expect(client.count('home')).to.equal(3);
+            expect(client.count('listen')).to.equal(1);
+            expect(logs.warn).to.have.length(0);
+        });
+
+        it('counts from the last read, whatever caused it', async () => {
+            await session.start();
+            await live(RESYNC_MS - MINUTE);
+            client.emit(DEVICE_ADDED);
+            await live(2 * MINUTE);
+            expect(client.count('home')).to.equal(2);
         });
     });
 
