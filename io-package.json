@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "news": {
+            "0.7.0": {
+                "en": "Illuminance is converted to lux; until now the state had the much higher raw value of the hub. Scripts, rules and visualizations with a threshold need a new one\nSupport for radiator thermostats (LILJEBAGGE)\nThe display of the ALPSTUGA can be turned on and off\nThe adapter reads all values from the hub every 5 minutes, in case the hub did not report a change",
+                "de": "Die Beleuchtungsstärke wird in Lux umgerechnet; bisher stand im Datenpunkt der viel höhere Rohwert des Hubs. Skripte, Regeln und Visualisierungen mit einem Schwellwert brauchen einen neuen\nUnterstützung für Heizkörperthermostate (LILJEBAGGE)\nDas Display des ALPSTUGA lässt sich ein- und ausschalten\nDer Adapter liest alle 5 Minuten alle Werte vom Hub, falls der Hub eine Änderung nicht gemeldet hat",
+                "ru": "Освещённость пересчитывается в люксы; раньше в состоянии было гораздо большее исходное значение хаба. В скриптах, правилах и визуализациях с пороговым значением нужно задать новое\nПоддержка радиаторных термостатов (LILJEBAGGE)\nДисплей ALPSTUGA можно включать и выключать\nАдаптер каждые 5 минут считывает все значения с хаба на случай, если хаб не сообщил об изменении",
+                "pt": "A iluminância é convertida em lux; até agora o estado continha o valor bruto do hub, muito mais alto. Os scripts, as regras e as visualizações com um valor limite precisam de um novo\nSuporte para termostatos de radiador (LILJEBAGGE)\nO ecrã do ALPSTUGA pode ser ligado e desligado\nO adaptador lê todos os valores do hub a cada 5 minutos, caso o hub não tenha comunicado uma alteração",
+                "nl": "De verlichtingssterkte wordt omgerekend naar lux; tot nu toe bevatte de state de veel hogere ruwe waarde van de hub. Scripts, regels en visualisaties met een drempelwaarde hebben een nieuwe nodig\nOndersteuning voor radiatorthermostaten (LILJEBAGGE)\nHet display van de ALPSTUGA kan worden in- en uitgeschakeld\nDe adapter leest elke 5 minuten alle waarden van de hub, voor het geval de hub een wijziging niet heeft gemeld",
+                "fr": "L'éclairement est converti en lux ; jusqu'à présent, l'état contenait la valeur brute du hub, beaucoup plus élevée. Les scripts, les règles et les visualisations avec un seuil ont besoin d'un nouveau seuil\nPrise en charge des thermostats de radiateur (LILJEBAGGE)\nL'écran de l'ALPSTUGA peut être allumé et éteint\nL'adaptateur lit toutes les valeurs du hub toutes les 5 minutes, au cas où le hub n'aurait pas signalé un changement",
+                "it": "L'illuminamento viene convertito in lux; finora lo stato conteneva il valore grezzo dell'hub, molto più alto. Script, regole e visualizzazioni con una soglia ne richiedono una nuova\nSupporto per termostati per radiatori (LILJEBAGGE)\nIl display dell'ALPSTUGA può essere acceso e spento\nL'adattatore legge tutti i valori dall'hub ogni 5 minuti, nel caso in cui l'hub non abbia segnalato una modifica",
+                "es": "La iluminancia se convierte a lux; hasta ahora el estado contenía el valor bruto del hub, mucho más alto. Los scripts, las reglas y las visualizaciones con un umbral necesitan uno nuevo\nCompatibilidad con termostatos de radiador (LILJEBAGGE)\nLa pantalla del ALPSTUGA se puede encender y apagar\nEl adaptador lee todos los valores del hub cada 5 minutos, por si el hub no ha notificado un cambio",
+                "pl": "Natężenie oświetlenia jest przeliczane na luksy; dotychczas stan zawierał znacznie wyższą surową wartość z huba. Skrypty, reguły i wizualizacje z wartością progową wymagają nowej\nObsługa termostatów grzejnikowych (LILJEBAGGE)\nWyświetlacz ALPSTUGA można włączać i wyłączać\nAdapter co 5 minut odczytuje wszystkie wartości z huba, na wypadek gdyby hub nie zgłosił zmiany",
+                "uk": "Освітленість перераховується в люкси; досі стан містив значно більше необроблене значення хаба. Скрипти, правила та візуалізації з пороговим значенням потребують нового\nПідтримка радіаторних термостатів (LILJEBAGGE)\nДисплей ALPSTUGA можна вмикати та вимикати\nАдаптер кожні 5 хвилин зчитує всі значення з хаба на випадок, якщо хаб не повідомив про зміну",
+                "zh-cn": "照度现在换算为勒克斯；此前该状态保存的是网关的原始值，数值要高得多。使用阈值的脚本、规则和可视化需要设置新的阈值\n支持散热器恒温器 (LILJEBAGGE)\n可以打开和关闭 ALPSTUGA 的显示屏\n适配器每 5 分钟从网关读取所有值，以防网关未报告更改"
+            },
             "0.6.0": {
                 "en": "The object ID of a new device starts with the device type, so devices of the same type are next to each other; existing devices keep their ID\nTemperatures are rounded to two decimals",
                 "de": "Die Objekt-ID eines neuen Geräts beginnt mit dem Gerätetyp, damit Geräte desselben Typs untereinander stehen; vorhandene Geräte behalten ihre ID\nTemperaturen werden auf zwei Nachkommastellen gerundet",
@@ -80,19 +93,6 @@
                 "pl": "Każde zdarzenie przycisku wysłane przez hub jest zapisywane w całości w dzienniku debugowania, aby ustalić, jak rozróżniać przyciski pilotów z kilkoma przyciskami (#5)",
                 "uk": "Кожна подія натискання кнопки від хаба записується до журналу налагодження повністю, щоб з’ясувати, як розрізняти кнопки пультів із кількома кнопками (#5)",
                 "zh-cn": "网关发送的每个按键事件都会以完整内容写入调试日志，以便弄清如何区分多按键遥控器上的各个按键 (#5)"
-            },
-            "0.1.2": {
-                "en": "The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start",
-                "de": "Der Gerätestatus `isReachable` wird durch `unreachable` ersetzt (true, wenn der Hub das Gerät nicht erreicht), mit der Rolle, die der Type-Detector erwartet; vorhandene Objekte werden beim Start umgestellt",
-                "ru": "Состояние устройства `isReachable` заменено на `unreachable` (true, если хаб не может связаться с устройством) с ролью, которую ожидает type-detector; существующие объекты преобразуются при запуске",
-                "pt": "O estado do dispositivo `isReachable` é substituído por `unreachable` (true quando o hub não consegue alcançar o dispositivo), com a função que o type-detector espera; os objetos existentes são convertidos no arranque",
-                "nl": "De apparaatstatus `isReachable` is vervangen door `unreachable` (true als de hub het apparaat niet kan bereiken), met de rol die de type-detector verwacht; bestaande objecten worden bij het starten omgezet",
-                "fr": "L'état d'appareil `isReachable` est remplacé par `unreachable` (true lorsque le hub ne peut pas joindre l'appareil), avec le rôle attendu par le type-detector ; les objets existants sont convertis au démarrage",
-                "it": "Lo stato del dispositivo `isReachable` è sostituito da `unreachable` (true quando l'hub non riesce a raggiungere il dispositivo), con il ruolo previsto dal type-detector; gli oggetti esistenti vengono convertiti all'avvio",
-                "es": "El estado del dispositivo `isReachable` se sustituye por `unreachable` (true cuando el hub no puede alcanzar el dispositivo), con el rol que espera el type-detector; los objetos existentes se convierten al iniciar",
-                "pl": "Stan urządzenia `isReachable` zostaje zastąpiony przez `unreachable` (true, gdy hub nie może połączyć się z urządzeniem), z rolą oczekiwaną przez type-detector; istniejące obiekty są konwertowane przy uruchomieniu",
-                "uk": "Стан пристрою `isReachable` замінено на `unreachable` (true, коли хаб не може зв’язатися з пристроєм) з роллю, яку очікує type-detector; наявні об’єкти перетворюються під час запуску",
-                "zh-cn": "设备状态 `isReachable` 已替换为 `unreachable`（网关无法连接设备时为 true），并使用 type-detector 所需的角色；现有对象会在启动时转换"
             }
         },
         "titleLang": {

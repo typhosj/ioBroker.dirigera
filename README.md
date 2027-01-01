@@ -113,7 +113,8 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+
+### 0.7.0 (2027-01-01)
 
 - (typhosj) Illuminance is converted to lux; until now the state had the much higher logarithmic value of the hub. Scripts, rules and visualizations with a threshold need a new one
 - (typhosj) Support for radiator thermostats (LILJEBAGGE)
@@ -143,11 +144,6 @@ kWh, and which remotes report button presses.
 - (typhosj) **Breaking:** Products that the hub reports as several devices, such as GRILLPLATS plugs and TIMMERFLOTTE sensors, are now one device with a new object ID (reported in the forum)
 - (typhosj) The old objects of these devices are deleted, including settings such as history and room; scripts and visualizations need the new IDs
 - (typhosj) Settings page: "Pair with hub" looked like plain text and is now a filled button, and all buttons are aligned on the left (reported in the forum)
-
-### 0.2.0 (2026-12-25)
-
-- (typhosj) New option, off by default: delete the objects of a device when it is removed from the hub (#13)
-- (typhosj) The settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
