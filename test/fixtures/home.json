@@ -279,7 +279,7 @@
                 "firmwareVersion": "1.0.64",
                 "hardwareVersion": "1",
                 "serialNumber": "LUX555",
-                "illuminance": 320
+                "illuminance": 21790
             },
             "capabilities": { "canSend": [], "canReceive": ["customName"] },
             "deviceSet": [],

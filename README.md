@@ -49,7 +49,7 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 | `devices.<id>.fanMode` | Air purifier: 0 off, 1 auto, 2 low, 3 medium, 4 high, 5 on |
 | `devices.<id>.filterAlarmStatus`, `filterElapsedTime`, `filterLifetime` | Air purifier filter: replace indicator, minutes used, minutes of lifetime |
 | `devices.<id>.currentTemperature`, `currentRH`, `currentCO2`, `currentPM25`, `vocIndex` | Air quality sensors (`currentPM25` also on air purifiers) |
-| `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors |
+| `devices.<id>.isDetected`, `isOpen`, `waterLeakDetected`, `illuminance` | Other sensors (`illuminance` in lux) |
 | `devices.<id>.batteryPercentage` | Battery |
 | `devices.<id>.lastPress` | Remote: `singlePress`, `doublePress`, `longPress` (written on every press) |
 | `scenes.<id>.trigger` | Write `true` to run the scene |
@@ -108,6 +108,9 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (typhosj) Illuminance is converted to lux; until now the state had the much higher logarithmic value of the hub. Scripts, rules and visualizations with a threshold need a new one
 
 ### 0.6.0 (2026-12-29)
 

@@ -264,6 +264,24 @@ describe('stateDefs', () => {
         }
     });
 
+    it('converts the illuminance from the logarithmic hub value to lux', () => {
+        const read = (value: unknown): unknown => stateValues('lightSensor', { illuminance: value }).get('illuminance');
+        const cases = [
+            [0, 0], // too dark to measure
+            [1, 1],
+            [10001, 10],
+            [21790, 151],
+            [40001, 10000],
+            [65534, 3575204],
+        ];
+        for (const [raw, lux] of cases) {
+            expect(Math.round(read(raw) as number), String(raw)).to.be.closeTo(lux, lux / 1000);
+        }
+        for (const raw of [-1, 65535, 1e300, NaN, Infinity, null, undefined, '21790', {}]) {
+            expect(read(raw), `${typeof raw} ${JSON.stringify(raw)}`).to.equal(undefined);
+        }
+    });
+
     it('maps sensors and never the Matter pairing secrets', () => {
         const env = defsByKey(ID.environment);
         expect(env.currentTemperature).to.deep.include({ role: 'value.temperature', unit: '°C' });

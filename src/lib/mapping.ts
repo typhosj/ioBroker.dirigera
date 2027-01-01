@@ -465,6 +465,14 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         name: 'Illuminance',
         readRole: 'value.brightness',
         unit: 'lx',
+        // Matter MeasuredValue: 10000 * log10(lux) + 1, 0 = too dark to measure, 65535 = no value.
+        toState: (value: unknown): Scalar | undefined => {
+            const n = finite(value);
+            if (n === undefined || n < 0 || n > 65534) {
+                return undefined;
+            }
+            return n === 0 ? 0 : Number((10 ** ((n - 1) / 10000)).toFixed(1));
+        },
     },
     {
         key: 'isDetected',
